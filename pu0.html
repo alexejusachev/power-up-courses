@@ -412,7 +412,11 @@ body {
 
   /* подпись бренда и заголовок «Продолжить» не должны ломать строку */
   .brand small { display: none; }
-  .brand { font-size: 16px; }
+  .brand { font-size: 15px; gap: 6px; min-width: 0; }
+  .brand > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand .star { font-size: 20px; }
+  .stars-pill { font-size: 13px; padding: 5px 10px; gap: 4px; }
+  .topbar-in { gap: 8px; }
   .resume { padding: 13px 14px; gap: 11px; }
   .resume-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 16px; }
   .resume-emoji { font-size: 28px; }
