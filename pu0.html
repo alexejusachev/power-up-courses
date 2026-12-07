@@ -375,6 +375,9 @@ body {
 }
 .speak-btn:active { transform: translateY(2px); }
 .speak-btn.big { width: 84px; height: 84px; font-size: 38px; }
+.say-row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.speak-btn.slow { width: 48px; height: 48px; font-size: 23px; background: #e6f2e2; }
+.say-hint { text-align: center; font-size: 12.5px; color: var(--ink-soft); margin: 10px 0 2px; min-height: 18px; }
 
 @media print {
   .topbar, .act-top, .dots, .btn, .footer-note, .icon-btn { display: none !important; }
@@ -1419,7 +1422,41 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
   /* ---- встроенное аудио (нейроголос) ---- */
   const AUDIO = window.AUDIO || {};
   const AUDIO_COUNT = Object.keys(AUDIO).length;
+  const SLOW_RATE = 0.7;   // «🐢 медленно»: тот же mp3, но медленнее и без «бурундука»
   let curAudio = null;
+  let clipEnd = null;
+  let EL = null;           // один <audio> на весь курс: так iOS разрешает звук после первого тапа
+  /* 0,05 с тишины — этой заглушкой разблокируем звук на первом касании */
+  const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+  function audioEl() {
+    if (!EL) {
+      try {
+        EL = new Audio(); EL.preload = "auto";
+        EL.style.display = "none";
+        if (document.body) document.body.appendChild(EL);
+      } catch (e) { EL = null; }
+    }
+    return EL;
+  }
+
+  let audioReady = false;
+  function unlockAudio() {
+    if (audioReady) return;
+    audioReady = true;
+    const el = audioEl();
+    if (el) {
+      try {
+        el.src = SILENT; el.volume = 0;
+        const pr = el.play();
+        if (pr && pr.then) pr.then(() => { el.pause(); el.volume = 1; }).catch(() => {});
+        else { el.pause(); el.volume = 1; }
+      } catch (e) {}
+    }
+    try { const ac = audio(); if (ac && ac.state === "suspended") ac.resume(); } catch (e) {}
+  }
+  document.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
+  document.addEventListener("keydown", unlockAudio, { once: true });
 
   function normText(t) { return String(t).replace(/\s+/g, " ").trim(); }
   function clipFor(text) {
@@ -1430,15 +1467,28 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
     return null;
   }
   function stopAudio() {
-    if (curAudio) { try { curAudio.pause(); } catch (e) {} curAudio = null; }
+    if (curAudio) {
+      try { curAudio.pause(); } catch (e) {}
+      if (clipEnd) { try { curAudio.removeEventListener("ended", clipEnd); } catch (e) {} clipEnd = null; }
+      curAudio = null;
+    }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
   }
-  function playClip(b64, onend) {
+  function playClip(b64, onend, rate) {
     stopAudio();
     try {
-      const a = new Audio("data:audio/mpeg;base64," + b64);
+      const a = audioEl() || new Audio();
       curAudio = a;
-      if (onend) a.addEventListener("ended", onend);
+      const src = "data:audio/mpeg;base64," + b64;
+      if (a.getAttribute("src") !== src) a.src = src;
+      a.volume = 1;
+      a.playbackRate = rate || 1;
+      try { a.preservesPitch = true; a.mozPreservesPitch = true; a.webkitPreservesPitch = true; } catch (e) {}
+      try { a.currentTime = 0; } catch (e) {}
+      if (onend) {
+        clipEnd = () => { clipEnd = null; onend(); };
+        a.addEventListener("ended", clipEnd);
+      }
       const pr = a.play();
       if (pr && pr.catch) pr.catch(() => { if (onend) onend(); });
       return a;
@@ -1457,11 +1507,48 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
     next();
   }
 
-  function speak(text) {
-    const b64 = clipFor(text);
-    if (b64) { playClip(b64); return; }
-    fallbackSpeak(text);
+  /* не повторяем одно и то же слово дважды при перерисовке экрана */
+  let lastSaid = { text: "", at: 0 };
+
+  function speak(text, rate, force) {
+    const t = normText(text || "");
+    if (!t) return;
+    const now = Date.now();
+    if (!rate && !force && lastSaid.text === t && now - lastSaid.at < 600) return;
+    lastSaid = { text: t, at: now };
+    const b64 = clipFor(t);
+    if (b64) { playClip(b64, null, rate); return; }
+    fallbackSpeak(t, rate);
   }
+
+  /* «Слушай»: слово звучит дважды — обычный темп, потом медленнее */
+  function speakTwice(text) {
+    const t = normText(text || "");
+    if (!t) return;
+    const b64 = clipFor(t);
+    lastSaid = { text: t, at: Date.now() };
+    if (!b64) {
+      fallbackSpeak(t);
+      setTimeout(() => fallbackSpeak(t, SLOW_RATE), 1300);
+      return;
+    }
+    const a = playClip(b64, null, 1);
+    if (!a) return;
+    let scheduled = false;
+    const again = () => {
+      if (scheduled) return;
+      scheduled = true;
+      const d = (isFinite(a.duration) && a.duration > 0) ? a.duration : 1.1;
+      setTimeout(() => { if (curAudio === a) playClip(b64, null, SLOW_RATE); }, d * 1000 + 420);
+    };
+    if (a.readyState >= 1) again();
+    else {
+      a.addEventListener("loadedmetadata", again, { once: true });
+      setTimeout(again, 900);   // метаданные могут не прийти (iOS/редкий формат) — не блокируемся
+    }
+  }
+
+  function speakSlow(text) { speak(text, SLOW_RATE, true); }
 
   function fallbackSpeak(text, rate) {
     if (!window.speechSynthesis || !text) return;
@@ -1867,12 +1954,18 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
     function renderChoose(card, it) {
       const noteHtml = cfg.note ? `<div class="hint-box">${esc(cfg.note)}</div>` : "";
       const main = it.speakOnly
-        ? `<button class="speak-btn big" id="say">🔊</button>`
+        ? `<div class="say-row">
+             <button class="speak-btn big" id="say" aria-label="Слушать">🔊</button>
+             <button class="speak-btn slow" id="say-slow" aria-label="Слушать медленно">🐢</button>
+           </div>`
         : it.emoji && it.pic
           ? `<div class="q-emoji">${it.emoji}</div>`
           : it.emoji
             ? `<div class="q-emoji">${it.emoji}</div>`
             : "";
+      const sayHintHtml = it.speakOnly
+        ? `<div class="say-hint" id="say-hint">Нажми 🔊, если не расслышал · 🐢 — медленнее</div>`
+        : "";
       const textHtml = it.html
         ? `<div class="q-text">${it.html}</div>`
         : it.text ? `<div class="q-text">${esc(it.text)}</div>` : "";
@@ -1884,16 +1977,28 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
           ${it.ru ? `<div class="q-ru">${esc(it.ru)}</div>` : ""}
           ${it.speakOnly && !hasVoice() ? `<div style="text-align:center;margin-top:10px"><button class="btn ghost" id="reveal">👀 Показать слово</button></div>` : ""}
           ${noteHtml}
+          ${sayHintHtml}
           <div class="opts ${it.options.length === 3 ? "three" : ""} ${picOpts ? "" : ""}" id="opts">
             ${it.options.map((o, i) => `<button class="opt ${o.pic ? "emoji-opt" : ""}" data-i="${i}">${o.pic ? o.label : esc(o.label)}</button>`).join("")}
           </div>
           <div class="feedback" id="fb"></div>
         </div>`;
-      if (it.speakOnly || it.autoSay) {
+      if (it.speakOnly) {
+        let plays = 0;
+        const count = () => {
+          plays++;
+          const h = card.querySelector("#say-hint");
+          if (h) h.textContent = `Прослушано: ${plays} · 🔊 ещё раз · 🐢 медленнее`;
+        };
+        const say = card.querySelector("#say");
+        const saySlow = card.querySelector("#say-slow");
+        if (say) say.addEventListener("click", () => { count(); speak(it.speak, 0, true); });
+        if (saySlow) saySlow.addEventListener("click", () => { count(); speakSlow(it.speak); });
+        /* автоповтор: сначала обычный темп, потом медленнее */
+        setTimeout(() => speakTwice(it.speak), 260);
+      } else if (it.autoSay) {
         setTimeout(() => speak(it.speak), 250);
       }
-      const s = card.querySelector("#say");
-      if (s) s.addEventListener("click", () => speak(it.speak));
       const rv = card.querySelector("#reveal");
       if (rv) rv.addEventListener("click", () => { rv.parentNode.innerHTML = `<div class="q-text" style="margin-top:8px">${esc(it.speak)}</div>`; speak(it.speak); });
       card.querySelectorAll(".opt").forEach((b) => {
@@ -2439,6 +2544,7 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
           <div class="flash-nav">
             <button class="btn ghost" id="prev" ${i === 0 ? "disabled" : ""}>←</button>
             <button class="btn ghost" id="say" title="Слушать">🔊</button>
+            <button class="btn ghost" id="say-slow" title="Медленнее">🐢</button>
             <span class="counter">${i + 1} / ${deck.length}</span>
             <button class="btn primary" id="next">${i === deck.length - 1 ? "Готово ✓" : "→"}</button>
           </div>
@@ -2451,7 +2557,8 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
         fl.classList.toggle("flipped", flipped);
         if (flipped) speak(v.w);
       });
-      root.querySelector("#say").addEventListener("click", (e) => { e.stopPropagation(); speak(v.w); });
+      root.querySelector("#say").addEventListener("click", (e) => { e.stopPropagation(); speak(v.w, 0, true); });
+      root.querySelector("#say-slow").addEventListener("click", (e) => { e.stopPropagation(); speakSlow(v.w); });
       root.querySelector("#prev").addEventListener("click", () => { if (i > 0) { i--; flipped = false; seen.add(i); render(); } });
       root.querySelector("#next").addEventListener("click", () => {
         seen.add(i);
