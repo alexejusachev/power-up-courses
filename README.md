@@ -8,6 +8,8 @@
 * **Power Up! Start Smart:** https://alexejusachev.github.io/power-up-courses/pu0.html
 * **Power Up! 1:** https://alexejusachev.github.io/power-up-courses/pu1.html
 
+QR-код для печати: [`qr.png`](qr.png) — ведёт на главную страницу курсов.
+
 ## Как заниматься
 
 1. Выберите раздел (Hello, юнит 1…9) и задание: 🖼️ Слова · 🎧 Слушай · 👀 Читай · ✏️ Буквы · 🧠 Пары · 🧩 Предложения · ✅ Грамматика · 📖 История · 🌍 Вокруг нас.
