@@ -391,6 +391,38 @@ body {
   font-family: var(--font-en); font-size: 21px; font-weight: 800; color: var(--ink); cursor: pointer;
   box-shadow: 0 4px 0 rgba(0,0,0,.08); transition: transform .12s; }
 .dtile:active { transform: translateY(2px); }
+
+/* ---------- отчёт для родителя ---------- */
+.rep-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+.rep-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 10px; text-align: center; box-shadow: 0 2px 8px rgba(90,62,20,.06); }
+.rep-card b { display: block; font-family: var(--font-en); font-size: 24px; line-height: 1.2; }
+.rep-card span { font-size: 11.5px; color: var(--ink-soft); }
+.rep-title { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-size: 12px; color: var(--ink-soft); margin-bottom: 12px; }
+.rep-chart { display: flex; gap: 10px; align-items: flex-end; height: 120px; }
+.rep-bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 6px; }
+.rep-bar i { width: 100%; max-width: 44px; background: linear-gradient(180deg, #ffd47a, #f7b731); border-radius: 8px 8px 4px 4px; display: block; min-height: 3px; }
+.rep-bar span { font-size: 11px; color: var(--ink-soft); }
+.rep-recs { display: grid; gap: 8px; }
+.rep-rec { display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--line); background: #fffdf7; border-radius: 14px; padding: 10px 12px; cursor: pointer; font: inherit; }
+.rep-rec:active { transform: translateY(1px); }
+.rr-emoji { font-size: 22px; }
+.rr-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.rr-text b { font-family: var(--font-en); font-size: 15px; }
+.rr-text small { color: var(--ink-soft); font-size: 12px; }
+.rr-go { color: #b4690a; font-weight: 800; }
+.rep-list { display: grid; gap: 2px; }
+.rep-row { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--line); padding: 8px 0; }
+.rep-row:last-child { border-bottom: none; }
+.rep-row-main { display: flex; flex-direction: column; min-width: 0; }
+.rep-row-main b { font-size: 14px; }
+.rep-row-main small { color: var(--ink-soft); font-size: 12px; }
+.rep-row-meta { text-align: right; font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+.rep-weak { display: grid; gap: 8px; }
+.rep-wrow { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.rep-wtext { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.rep-wtext small { color: var(--ink-soft); font-size: 12px; }
+.rep-empty { color: var(--ink-soft); font-size: 14px; margin: 0; }
+@media (max-width: 560px) { .rep-cards { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 420px) {
   .dcell { width: 32px; height: 42px; font-size: 18px; }
   .dtile { min-width: 40px; height: 44px; font-size: 18px; }
@@ -1430,7 +1462,9 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
       stars: s.stars || {},
       last: s.last || "",
       session: s.session || 0,
-      mistakes: (s.mistakes && typeof s.mistakes === "object") ? s.mistakes : {}
+      mistakes: (s.mistakes && typeof s.mistakes === "object") ? s.mistakes : {},
+      stats: (s.stats && typeof s.stats === "object") ? s.stats : {},
+      days: (s.days && typeof s.days === "object") ? s.days : {}
     };
   }
   let STATE = loadState();
@@ -1519,6 +1553,48 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     if (n10 === 1 && n100 !== 11) return one;
     if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return few;
     return many;
+  }
+
+  /* ---------------------------------------------------------- статистика для родителя */
+  /* STATE.stats: "u1/read" → {n: попытки, e: ошибки, t: мс, last}; STATE.days: "2026-12-07" → то же */
+  let RUN = null;
+
+  function beginRun(key) { RUN = { key: key, t0: Date.now(), errors: 0 }; }
+
+  function dayKey(d) {
+    const t = d || new Date();
+    return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+  }
+
+  function recordRun(key, errors, ms) {
+    if (!key) return;
+    const add = (o) => { o.n = (o.n || 0) + 1; o.e = (o.e || 0) + (errors || 0); o.t = (o.t || 0) + Math.max(0, ms || 0); o.last = Date.now(); return o; };
+    STATE.stats[key] = add(STATE.stats[key] || {});
+    const d = dayKey();
+    STATE.days[d] = add(STATE.days[d] || {});
+    const keys = Object.keys(STATE.days).sort();
+    while (keys.length > 28) delete STATE.days[keys.shift()];
+    saveState();
+  }
+
+  function finishRun(key) {
+    if (!RUN || (key && RUN.key !== key)) return;
+    const e = RUN.errors, ms = Date.now() - RUN.t0;
+    RUN = null;
+    recordRun(key, e, ms);
+  }
+
+  function last7days() {
+    const names = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+    const out = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const k = dayKey(d);
+      const s = STATE.days[k] || {};
+      out.push({ key: k, label: names[d.getDay()], n: s.n || 0, e: s.e || 0, t: s.t || 0 });
+    }
+    return out;
   }
 
   /* ---------------------------------------------------------- sound */
@@ -1940,10 +2016,12 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
       <div class="hint-box">Прогресс хранится локально в браузере (localStorage). Один и тот же файл можно открыть на другом устройстве — там прогресс будет свой.</div>
       <div class="row">
         <button class="btn ghost" id="weak" style="margin-right:auto">🎯 Слабые слова (${weakList().length})</button>
+        <button class="btn ghost" id="report">📊 Отчёт</button>
         <button class="btn primary" id="close">Понятно</button>
       </div>`);
     bg.querySelector("#close").addEventListener("click", () => bg.remove());
     bg.querySelector("#weak").addEventListener("click", () => { bg.remove(); location.hash = "#/weak"; });
+    bg.querySelector("#report").addEventListener("click", () => { bg.remove(); location.hash = "#/report"; });
   }
 
   /* ================================================================
@@ -2003,6 +2081,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
 
   function drawResult(key, stars, backHash, nextHash, opts) {
     opts = opts || {};
+    finishRun(key);
     const silent = !!opts.silent;
     if (!silent) setStars(key, stars);
     const unitDone = !silent && unitCompleteByKey(key);
@@ -2042,6 +2121,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     const items = cfg.items;
     const total = items.length;
     let idx = 0, mistakes = 0, tries = 0, locked = false;
+    beginRun(cfg.key);
 
     function renderCard() {
       if (idx >= total) {
@@ -2086,7 +2166,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
       setTimeout(() => { idx++; renderCard(); }, 950);
     }
     function wrongAnswer(it, limit) {
-      if (!it._bad) { it._bad = true; mistakes++; noteWrong(it.src); }
+      if (!it._bad) { it._bad = true; mistakes++; noteWrong(it.src); if (RUN) RUN.errors++; }
       tries++;
       return tries >= (limit || 2);
     }
@@ -2788,6 +2868,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
      FLASHCARDS
      ================================================================ */
   function startFlash(u, key, backHash, nextHash) {
+    beginRun(key);
     const deck = u.vocab.slice();
     let i = 0, flipped = false;
     const seen = new Set();
@@ -2851,6 +2932,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
      MEMORY
      ================================================================ */
   function startMemory(u, key, backHash, nextHash) {
+    beginRun(key);
     const chosen = pick(picVocab(u), Math.min(6, picVocab(u).length));
     let cards = [];
     chosen.forEach((v, k) => {
@@ -2932,6 +3014,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
      STORY
      ================================================================ */
   function startStory(u, key, backHash, nextHash) {
+    beginRun(key);
     const s = u.story;
     let showRu = false;
     root.innerHTML = `
@@ -3123,6 +3206,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
         </div>
         <div class="row" style="margin-top:16px">
           <button class="btn ghost" data-nav="#/">На главную</button>
+          <button class="btn ghost" data-nav="#/report">📊 Отчёт для родителей</button>
           <button class="btn primary" id="train">Тренировать только их →</button>
         </div>
         <div class="hint-box">Этот экран — для родителя: здесь только слова и задания, где были ошибки. После трёх чистых повторов строка исчезает.</div>
@@ -3171,6 +3255,140 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
           msg: `Осталось повторить: <b>${left} ${plural(left, "слово", "слова", "слов")}</b>.<br><small>Загляни завтра — это всего ≈3 минуты.</small>`
         };
       }
+    });
+  }
+
+  /* ================================================================
+     ОТЧЁТ ДЛЯ РОДИТЕЛЯ
+     ================================================================ */
+  function actName(id) {
+    const a = actById(id);
+    return a ? a.emoji + " " + a.name : id;
+  }
+
+  /* три задания на сегодня: сначала те, где больше всего ошибок, потом — самое слабое по звёздам */
+  function recommend() {
+    const scored = [];
+    Object.keys(STATE.stats).forEach((k) => {
+      if (k.indexOf("/") === -1) return;
+      const parts = k.split("/");
+      const u = unitById(parts[0]);
+      const st = STATE.stats[k];
+      if (!u || !st || !st.n) return;
+      scored.push({ k, uid: parts[0], aid: parts[1], n: st.n, e: st.e || 0, rate: (st.e || 0) / Math.max(1, st.n) });
+    });
+    scored.sort((a, b) => (b.rate - a.rate) || (b.e - a.e));
+    const out = [], used = new Set();
+    scored.forEach((x) => {
+      if (out.length >= 3 || used.has(x.uid) || x.rate <= 0) return;
+      used.add(x.uid);
+      out.push(x);
+    });
+    if (out.length < 3) {
+      UNITS.slice().sort((a, b) => unitStars(a) - unitStars(b)).forEach((u) => {
+        ["words", "listen", "read"].forEach((a) => {
+          if (out.length >= 3) return;
+          const k = u.id + "/" + a;
+          if (out.some((x) => x.k === k)) return;
+          out.push({ k, uid: u.id, aid: a, n: 0, e: 0 });
+        });
+      });
+    }
+    return out.slice(0, 3);
+  }
+
+  function renderReport() {
+    const days = last7days();
+    const sum = days.reduce((a, d) => { a.n += d.n; a.e += d.e; a.t += d.t; return a; }, { n: 0, e: 0, t: 0 });
+    const maxN = Math.max(1, days.reduce((m, d) => Math.max(m, d.n), 0));
+    const active = days.filter((d) => d.n > 0).length;
+    const recs = recommend();
+    const weak = weakList().slice(0, 5);
+    const hard = Object.keys(STATE.stats).map((k) => {
+      if (k.indexOf("/") === -1) return null;
+      const parts = k.split("/");
+      const u = unitById(parts[0]);
+      const st = STATE.stats[k] || {};
+      if (!u || !st.n) return null;
+      return { k, u, a: parts[1], n: st.n, e: st.e || 0, rate: (st.e || 0) / Math.max(1, st.n) };
+    }).filter((x) => x && x.e > 0).sort((a, b) => (b.rate - a.rate) || (b.e - a.e)).slice(0, 5);
+
+    root.innerHTML = `
+    ${topbar({ back: "#/" })}
+    <div class="wrap screen">
+      <div class="unit-head">
+        <div class="big-emoji">📊</div>
+        <div><h2>Как занимается ребёнок</h2><div class="sub">последние 7 дней · данные остаются только в этом браузере</div></div>
+      </div>
+
+      <div class="rep-cards">
+        <div class="rep-card"><b>${sum.n}</b><span>${plural(sum.n, "занятие", "занятия", "занятий")}</span></div>
+        <div class="rep-card"><b>${sum.e}</b><span>${plural(sum.e, "ошибка", "ошибки", "ошибок")}</span></div>
+        <div class="rep-card"><b>${Math.round(sum.t / 60000)}</b><span>минут за курсом</span></div>
+        <div class="rep-card"><b>${active}/7</b><span>дней с занятиями</span></div>
+      </div>
+
+      <div class="q-card">
+        <div class="rep-title">Активность по дням</div>
+        <div class="rep-chart">
+          ${days.map((d) => `<div class="rep-bar" title="${d.n} занятий · ${d.e} ошибок">
+            <i style="height:${d.n ? Math.max(10, Math.round((d.n / maxN) * 100)) : 3}%"></i>
+            <span>${d.label}</span>
+          </div>`).join("")}
+        </div>
+      </div>
+
+      <div class="q-card">
+        <div class="rep-title">Рекомендую сегодня</div>
+        <div class="rep-recs">
+          ${recs.map((r) => {
+            const u = unitById(r.uid);
+            const a = actById(r.aid);
+            return `<button class="rep-rec" data-nav="#/a/${r.uid}/${r.aid}">
+              <span class="rr-emoji">${a ? a.emoji : "⭐"}</span>
+              <span class="rr-text"><b>${esc(a ? a.name : r.aid)}</b><small>${esc(u ? u.title : "")}</small></span>
+              <span class="rr-go">→</span>
+            </button>`;
+          }).join("")}
+        </div>
+      </div>
+
+      ${hard.length ? `<div class="q-card">
+        <div class="rep-title">Где чаще ошибается</div>
+        <div class="rep-list">
+          ${hard.map((x) => `<div class="rep-row">
+            <span class="rep-row-main"><b>${esc(x.u.title)}</b><small>${esc(actName(x.a))}</small></span>
+            <span class="rep-row-meta">${x.n} ${plural(x.n, "занятие", "занятия", "занятий")}<br>${x.e} ${plural(x.e, "ошибка", "ошибки", "ошибок")}</span>
+          </div>`).join("")}
+        </div>
+      </div>` : ""}
+
+      <div class="q-card">
+        <div class="rep-title">Слабые слова</div>
+        ${weak.length ? `<div class="rep-weak">
+          ${weak.map((w) => {
+            const d = describeSrc(w.src);
+            if (!d) return "";
+            return `<div class="rep-wrow"><span>${d.emoji}</span><span class="rep-wtext"><b>${esc(d.en)}</b><small>${esc(d.ru ? d.ru + " · " + d.unit : d.unit)}</small></span><span class="w-n">${w.n}</span></div>`;
+          }).join("")}
+        </div>` : `<p class="rep-empty">Пока пусто — ошибок нет.</p>`}
+        <button class="btn ghost" data-nav="#/weak" style="margin-top:12px">Открыть «Слабые слова» →</button>
+      </div>
+
+      <div class="row" style="margin-top:18px">
+        <button class="btn ghost" id="reset-stats" style="margin-right:auto;color:#b0433c">Сбросить статистику</button>
+        <button class="btn primary" data-nav="#/">На главную</button>
+      </div>
+      <div class="hint-box">Здесь только счётчики из этого браузера: сколько раз занимались, где ошибались, сколько времени провели. Ничего не отправляется в интернет. «Сбросить статистику» не трогает звёзды и очередь ошибок.</div>
+    </div>`;
+    bindCommon();
+    const rb = root.querySelector("#reset-stats");
+    if (rb) rb.addEventListener("click", () => {
+      if (rb.dataset.armed !== "1") { rb.dataset.armed = "1"; rb.textContent = "Точно сбросить?"; return; }
+      STATE.stats = {};
+      STATE.days = {};
+      saveState();
+      renderReport();
     });
   }
 
@@ -3227,6 +3445,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     if (parts[0] === "cert") return renderCert();
     if (parts[0] === "day") return renderDay();
     if (parts[0] === "weak") return renderWeak();
+    if (parts[0] === "report") return renderReport();
     return renderHome();
   }
 
