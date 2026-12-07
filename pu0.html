@@ -155,6 +155,22 @@ body {
 .resume-title{font-family:var(--font-en);font-size:18px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .resume-go{font-size:22px;color:#b4690a;font-weight:800}
 
+/* ---------- тренировка дня ---------- */
+.resume.daily{margin:14px 0 0;border-color:#f0d49a;background:linear-gradient(135deg,#fff8e3,#ffedc8)}
+.daily-badge{min-width:34px;height:34px;padding:0 10px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
+  background:#e08c1b;color:#fff;font-weight:800;font-size:16px;flex:none;box-shadow:0 4px 0 rgba(160,94,10,.25)}
+.train-lead{margin:0 0 14px;font-size:16px;line-height:1.55}
+.train-plan{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+.train-plan span{background:#fff6e2;border:1px solid #f2dfba;border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700;color:#8a6a2a}
+.weak-list{display:grid;gap:10px;margin-top:14px}
+.weak-row{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:11px 14px;box-shadow:0 2px 8px rgba(90,62,20,.06)}
+.weak-row .w-emoji{font-size:26px;line-height:1;width:34px;text-align:center;flex:none}
+.weak-row .w-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.weak-row .w-en{font-family:var(--font-en);font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.weak-row .w-ru{font-size:12.5px;color:var(--ink-soft)}
+.weak-row .w-meta{font-size:12px;color:var(--ink-soft);text-align:right;line-height:1.35;white-space:nowrap}
+.weak-row .w-n{color:var(--no);font-weight:800}
+
 /* ---------- unit head ---------- */
 .unit-head { display: flex; align-items: center; gap: 16px; margin: 22px 0 6px; }
 .unit-head .big-emoji { font-size: 54px; line-height: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,.12)); }
@@ -1261,7 +1277,13 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
     let s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { s = null; }
     if (!s || typeof s !== "object") s = {};
-    return { name: s.name || "", stars: s.stars || {}, last: s.last || "" };
+    return {
+      name: s.name || "",
+      stars: s.stars || {},
+      last: s.last || "",
+      session: s.session || 0,
+      mistakes: (s.mistakes && typeof s.mistakes === "object") ? s.mistakes : {}
+    };
   }
   let STATE = loadState();
   function saveState() { try { localStorage.setItem(KEY, JSON.stringify(STATE)); } catch (e) {} }
@@ -1272,6 +1294,84 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
   }
   function totalStars() { return Object.values(STATE.stars).reduce((a, b) => a + b, 0); }
   function unitStars(u) { return ACTS.reduce((sum, a) => sum + getStars(u.id + "/" + a.id), 0); }
+  function allWords(u) { return (u.vocab || []).concat(u.phonicsWords || []); }
+
+  /* ---------------------------------------------------------- повторение */
+  const REVIEW_OK = 3;        // столько чистых повторов — и слово уходит из очереди
+  const DAILY_SIZE = 10;      // заданий в «тренировке дня»
+
+  function srcKey(src) {
+    if (!src) return "";
+    return src.type + ":" + src.unit + (src.word ? ":" + src.word : ":" + src.i);
+  }
+
+  /* ошибка: слово возвращается уже в следующей сессии */
+  function noteWrong(src) {
+    if (!src) return;
+    const k = srcKey(src);
+    const m = STATE.mistakes[k] || { n: 0, ok: 0, first: Date.now() };
+    m.n = (m.n || 0) + 1;
+    m.ok = 0;
+    m.ts = Date.now();
+    m.due = (STATE.session || 0) + 1;
+    m.src = src;
+    STATE.mistakes[k] = m;
+    saveState();
+  }
+
+  /* чистый повтор: 1-й — через сессию, 2-й — ещё через две, после 3-х слово уходит */
+  function noteRight(src) {
+    if (!src) return;
+    const k = srcKey(src);
+    const m = STATE.mistakes[k];
+    if (!m) return;
+    m.ok = (m.ok || 0) + 1;
+    m.ts = Date.now();
+    if (m.ok >= REVIEW_OK) delete STATE.mistakes[k];
+    else m.due = (STATE.session || 0) + Math.min(2, m.ok + 1);
+    saveState();
+  }
+
+  function weakList() {
+    return Object.keys(STATE.mistakes)
+      .map((k) => {
+        const m = STATE.mistakes[k];
+        return m && m.src
+          ? { key: k, n: m.n || 1, ok: m.ok || 0, due: m.due || 0, first: m.first || m.ts || 0, src: m.src }
+          : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => (a.due - b.due) || (b.n - a.n) || (a.first - b.first));
+  }
+
+  /* ключи могли остаться от старой версии данных — такие просто выбрасываем */
+  function srcExists(src) {
+    if (!src || !src.unit) return false;
+    const u = unitById(src.unit);
+    if (!u) return false;
+    if (src.type === "word") return allWords(u).some((x) => x.w === src.word);
+    if (src.type === "grammar") return !!u.grammar[src.i];
+    if (src.type === "phrase") return !!u.phrases[src.i];
+    if (src.type === "story") return !!(u.story && u.story.qs[src.i]);
+    if (src.type === "extra") return !!buildExtra(u).items[src.i];
+    return false;
+  }
+
+  function pruneMistakes() {
+    let changed = false;
+    Object.keys(STATE.mistakes).forEach((k) => {
+      const m = STATE.mistakes[k];
+      if (!m || !srcExists(m.src)) { delete STATE.mistakes[k]; changed = true; }
+    });
+    if (changed) saveState();
+  }
+
+  function plural(n, one, few, many) {
+    const n10 = n % 10, n100 = n % 100;
+    if (n10 === 1 && n100 !== 11) return one;
+    if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return few;
+    return many;
+  }
 
   /* ---------------------------------------------------------- sound */
   let AC = null;
@@ -1450,7 +1550,7 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
     bg.querySelector("#reset").addEventListener("click", () => {
       const b = bg.querySelector("#reset");
       if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Точно сбросить?"; return; }
-      STATE = { name: STATE.name, stars: {}, last: "" };
+      STATE = { name: STATE.name, stars: {}, last: "", session: 0, mistakes: {} };
       saveState(); bg.remove(); render();
     });
     bg.querySelector("#save").addEventListener("click", () => {
@@ -1480,6 +1580,8 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
           <div class="progress-lbl"><span>Пройдено на ${pct}%</span><span>${t} / ${MAX_STARS} ⭐</span></div>
         </div>
       </div>
+
+      ${dailyCard()}
 
       ${unitMap()}
 
@@ -1603,8 +1705,12 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
       <p>Тесты 1–3 повторяют юниты 1–3, 4–6 и 7–9 (Review Units 1–3, 4–6, 7–9 в книге), большой тест — весь курс.</p>
       <p>Ошибки не наказываются: ребёнок пробует снова, а звёзды начисляются за точность.</p>
       <div class="hint-box">Прогресс хранится локально в браузере (localStorage). Один и тот же файл можно открыть на другом устройстве — там прогресс будет свой.</div>
-      <div class="row"><button class="btn primary" id="close">Понятно</button></div>`);
+      <div class="row">
+        <button class="btn ghost" id="weak" style="margin-right:auto">🎯 Слабые слова (${weakList().length})</button>
+        <button class="btn primary" id="close">Понятно</button>
+      </div>`);
     bg.querySelector("#close").addEventListener("click", () => bg.remove());
+    bg.querySelector("#weak").addEventListener("click", () => { bg.remove(); location.hash = "#/weak"; });
   }
 
   /* ================================================================
@@ -1662,12 +1768,19 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
     return unitStars(u) >= ACTS.length * 3;
   }
 
-  function drawResult(key, stars, backHash, nextHash) {
-    setStars(key, stars);
-    const unitDone = unitCompleteByKey(key);
-    if (stars === 3) sfxWin(); else sfxOk();
-    if (stars >= 3) confetti(46);
-    else if (stars === 2) confetti(18);
+  function drawResult(key, stars, backHash, nextHash, opts) {
+    opts = opts || {};
+    const silent = !!opts.silent;
+    if (!silent) setStars(key, stars);
+    const unitDone = !silent && unitCompleteByKey(key);
+    if (opts.celebrate) sfxFinish();
+    else if (stars === 3) sfxWin(); else sfxOk();
+    if (!silent) {
+      if (stars >= 3) confetti(46);
+      else if (stars === 2) confetti(18);
+    } else if (opts.celebrate) {
+      confetti(60);
+    }
     if (unitDone) {
       setTimeout(sfxFinish, 420);
       setTimeout(() => confetti(70), 380);
@@ -1676,13 +1789,15 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
     ${topbar({ back: backHash })}
     <div class="wrap screen">
       <div class="q-card result">
-        <div class="r-emoji">${stars === 3 ? "🎉" : stars === 2 ? "👍" : "💪"}</div>
-        <h2>${stars === 3 ? "Отлично!" : stars === 2 ? "Хорошая работа!" : "Молодец, что попробовал!"}</h2>
-        <div class="r-stars">${starRow(stars)}</div>
-        <div class="r-msg">${msgFor(stars)}${unitCompleteByKey(key) ? "<br><b>Раздел пройден целиком! 🏅</b>" : ""}<br><small>Звёзд в копилке: ${totalStars()} из ${MAX_STARS}</small></div>
+        <div class="r-emoji">${opts.emoji || (stars === 3 ? "🎉" : stars === 2 ? "👍" : "💪")}</div>
+        <h2>${opts.title || (stars === 3 ? "Отлично!" : stars === 2 ? "Хорошая работа!" : "Молодец, что попробовал!")}</h2>
+        <div class="r-stars">${silent ? "" : starRow(stars)}</div>
+        <div class="r-msg">${opts.msg || msgFor(stars)}${(!silent && unitCompleteByKey(key)) ? "<br><b>Раздел пройден целиком! 🏅</b>" : ""}<br><small>${silent ? "" : "Звёзд в копилке: " + totalStars() + " из " + MAX_STARS}</small></div>
         <div class="row">
-          <button class="btn ghost" data-nav="${backHash}">К заданиям</button>
-          ${nextHash ? `<button class="btn primary" data-nav="${nextHash}">Дальше →</button>` : `<button class="btn primary" data-nav="#/">На главную</button>`}
+          ${opts.onlyHome
+            ? `<button class="btn primary" data-nav="#/">На главную</button>`
+            : `<button class="btn ghost" data-nav="${backHash}">К заданиям</button>
+               ${nextHash ? `<button class="btn primary" data-nav="${nextHash}">Дальше →</button>` : `<button class="btn primary" data-nav="#/">На главную</button>`}`}
         </div>
       </div>
     </div>`;
@@ -1697,7 +1812,10 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
 
     function renderCard() {
       if (idx >= total) {
-        return drawResult(cfg.key, starsFrom(mistakes, total), cfg.backHash, cfg.nextHash);
+        const res = typeof cfg.result === "function" ? cfg.result() : (cfg.result || null);
+        const stars = starsFrom(mistakes, total);
+        return drawResult(cfg.key, stars, cfg.backHash, cfg.nextHash,
+          res ? Object.assign({}, res, { msg: res.msg || msgFor(stars) }) : null);
       }
       const it = items[idx];
       locked = false; tries = 0;
@@ -1723,7 +1841,8 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
 
     let streak = 0;
 
-    function afterCorrect(clean) {
+    function afterCorrect(clean, it) {
+      if (clean && it) noteRight(it.src);
       if (clean) {
         streak++;
         if (streak > 0 && streak % 3 === 0) setTimeout(sfxStreak, 180);
@@ -1733,7 +1852,7 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
       setTimeout(() => { idx++; renderCard(); }, 950);
     }
     function wrongAnswer(it) {
-      if (!it._bad) { it._bad = true; mistakes++; }
+      if (!it._bad) { it._bad = true; mistakes++; noteWrong(it.src); }
       tries++;
       return tries >= 2;
     }
@@ -1789,7 +1908,7 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
             setFeedback(true, "Правильно! ✅");
             sfxOk();
             speak(it.say || it.answerWord || it.speak || o.label);
-            afterCorrect(tries === 0 && !it._bad);
+            afterCorrect(tries === 0 && !it._bad, it);
           } else {
             b.classList.add("wrong");
             b.disabled = true;
@@ -1857,6 +1976,7 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
             const f = card.querySelector("#fb");
             f.className = "feedback ok"; f.textContent = "Правильно! ✅";
             sfxOk(); speak(it.speakText || it.answer.join(" "), 0.72);
+            if (!it._bad) noteRight(it.src);
             if (!it._bad) streak++; else streak = 0;
             if (streak > 0 && streak % 3 === 0) setTimeout(sfxStreak, 220);
             setTimeout(() => { idx++; renderCard(); }, 1400);
@@ -1866,7 +1986,7 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
             f.className = "feedback no"; f.textContent = "Порядок другой. Попробуй ещё 💡";
             card.querySelector("#slots").style.borderColor = "var(--no)";
             sfxNo();
-            if (!it._bad) { it._bad = true; mistakes++; }
+            if (!it._bad) { it._bad = true; mistakes++; noteWrong(it.src); }
             if (tries >= 2) {
               locked = true;
               placed = it.answer.slice(); pool = [];
@@ -1885,7 +2005,7 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
 
     
     function renderSort(card, it) {
-      const buckets = cfg.buckets || [];
+      const buckets = it.buckets || cfg.buckets || [];
       card.innerHTML = `
         <div class="q-card">
           <div class="q-ask">${esc(it.ask || "Куда это положить?")}</div>
@@ -1907,12 +2027,13 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
             b.classList.add("correct");
             setFeedback(true, "Верно! ✅");
             sfxOk(); speak(it.word);
+            if (!it._bad) noteRight(it.src);
             if (!it._bad) streak++; else streak = 0;
             if (streak > 0 && streak % 3 === 0) setTimeout(sfxStreak, 200);
             setTimeout(() => { idx++; renderCard(); }, 800);
           } else {
             b.classList.add("wrong"); b.disabled = true;
-            if (!it._bad) { it._bad = true; mistakes++; }
+            if (!it._bad) { it._bad = true; mistakes++; noteWrong(it.src); }
             setFeedback(false, "Подумай ещё 💡");
             sfxNo();
           }
@@ -1945,7 +2066,8 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
         answerWord: v.w,
         answerText: v.w + " — " + v.ru,
         options: shuffle([v].concat(d)).map((o) => ({ label: o.e, correct: o === v, pic: true })),
-        emoji: null
+        emoji: null,
+        src: { type: "word", unit: u.id, word: v.w }
       };
     });
   }
@@ -1961,7 +2083,8 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
         emoji: v.e,
         answerText: v.w,
         options: shuffle([v].concat(d)).map((o) => ({ label: o.w, correct: o === v })),
-        say: v.w
+        say: v.w,
+        src: { type: "word", unit: u.id, word: v.w }
       };
     });
   }
@@ -1988,13 +2111,14 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
         autoSay: true,
         answerText: v.w,
         options: opts.map((c) => ({ label: c.toUpperCase(), correct: c === first.toLowerCase() })),
-        say: v.w
+        say: v.w,
+        src: { type: "word", unit: u.id, word: v.w }
       };
     });
   }
 
   function buildGrammar(u) {
-    return shuffle(u.grammar).slice(0, 8).map((g) => ({
+    return shuffle(u.grammar.map((g, gi) => ({ g, gi }))).slice(0, 8).map(({ g, gi }) => ({
       type: "choose",
       ask: "Выбери правильное слово",
       emoji: g.emoji || null,
@@ -2004,55 +2128,244 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
       speak: null,
       answerText: g.opts[g.a],
       options: mcq(g.opts, g.a),
-      say: g.opts[g.a]
+      say: g.opts[g.a],
+      src: { type: "grammar", unit: u.id, i: gi }
     }));
   }
 
   function buildOrder(u) {
-    return pick(u.phrases, Math.min(5, u.phrases.length)).map((p) => ({
+    return pick(u.phrases.map((p, pi) => ({ p, pi })), Math.min(5, u.phrases.length)).map(({ p, pi }) => ({
       type: "order",
       ask: "Собери предложение",
       answer: p.en.replace(/[.?!,]/g, "").split(/\s+/),
       speakText: p.en,
       ru: p.ru,
-      emoji: p.e
+      emoji: p.e,
+      src: { type: "phrase", unit: u.id, i: pi }
     }));
   }
 
   function buildStory(u) {
     const s = u.story;
-    return s.qs.map((q) => ({
+    return s.qs.map((q, qi) => ({
       type: "choose",
       ask: "Вопрос к истории",
       emoji: q.emoji || null,
       text: q.q,
       answerText: q.opts[q.a],
       options: mcq(q.opts, q.a),
-      say: q.opts[q.a]
+      say: q.opts[q.a],
+      src: { type: "story", unit: u.id, i: qi }
     }));
   }
 
   function buildExtra(u) {
     const x = u.extra;
     if (x.type === "sort") {
-      const items = x.items.map((i) => ({
-        type: "sort", ask: "Куда это положить?", emoji: i.e, word: i.w, correct: i.b
+      const items = x.items.map((i, ii) => ({
+        type: "sort", ask: "Куда это положить?", emoji: i.e, word: i.w, correct: i.b,
+        src: { type: "extra", unit: u.id, i: ii }
       }));
-      const bonus = (x.bonus || []).map((b) => ({
+      const bonus = (x.bonus || []).map((b, bi) => ({
         type: "choose", ask: "Проверь себя", emoji: b.emoji || null, text: b.q,
         answerText: b.opts[b.a],
         options: mcq(b.opts, b.a),
-        say: b.opts[b.a]
+        say: b.opts[b.a],
+        src: { type: "extra", unit: u.id, i: x.items.length + bi, bonus: true }
       }));
       return { items: items.concat(bonus), buckets: x.buckets, note: null };
     }
-    const items = x.items.map((i) => ({
+    const items = x.items.map((i, ii) => ({
       type: "choose", ask: "Выбери ответ", emoji: i.emoji || null, text: i.q,
       answerText: i.opts[i.a],
       options: mcq(i.opts, i.a),
-      say: i.opts[i.a]
+      say: i.opts[i.a],
+      src: { type: "extra", unit: u.id, i: ii }
     }));
     return { items, buckets: null, note: x.text || null };
+  }
+
+  /* ================================================================
+     ПОВТОРЕНИЕ: задания по сохранённым ошибкам и «тренировка дня»
+     ================================================================ */
+  /* одна карточка слова в нужном режиме: read (картинка → слово), listen, spell */
+  function wordTask(u, v, mode) {
+    const m = (!v.e || v.p === false) ? "spell" : (mode || "read");
+    if (m === "spell") {
+      const first = v.w[0].toLowerCase();
+      const alphabet = "abcdefghijklmnoprstw".split("");
+      const others = shuffle(alphabet.filter((c) => c !== first)).slice(0, 3);
+      const opts = shuffle([first].concat(others));
+      return {
+        type: "choose", ask: "Какая первая буква?", emoji: v.e || null,
+        html: `<span class="blank">?</span>${esc(v.w.slice(1))}`,
+        speak: v.w, autoSay: true, answerText: v.w,
+        options: opts.map((c) => ({ label: c.toUpperCase(), correct: c === first })),
+        say: v.w, src: { type: "word", unit: u.id, word: v.w }
+      };
+    }
+    const pool = picVocab(u).filter((o) => o.w !== v.w && o.e !== v.e);
+    const d = pick(pool, 3);
+    if (d.length < 3) return null;
+    if (m === "listen") {
+      return {
+        type: "choose", ask: "Слушай и выбери картинку", speakOnly: true, speak: v.w,
+        answerWord: v.w, answerText: v.w + " — " + v.ru, emoji: null,
+        options: shuffle([v].concat(d)).map((o) => ({ label: o.e, correct: o === v, pic: true })),
+        src: { type: "word", unit: u.id, word: v.w }
+      };
+    }
+    return {
+      type: "choose", ask: "Что это?", emoji: v.e, answerText: v.w,
+      options: shuffle([v].concat(d)).map((o) => ({ label: o.w, correct: o === v })),
+      say: v.w, src: { type: "word", unit: u.id, word: v.w }
+    };
+  }
+
+  /* восстановить задание по сохранённому источнику ошибки */
+  function itemFromSrc(src, mode) {
+    if (!src || !src.type) return null;
+    const u = unitById(src.unit);
+    if (!u) return null;
+    if (src.type === "word") {
+      const v = allWords(u).find((x) => x.w === src.word);
+      return v ? wordTask(u, v, mode) : null;
+    }
+    if (src.type === "grammar") {
+      const g = u.grammar[src.i];
+      if (!g) return null;
+      return {
+        type: "choose", ask: "Выбери правильное слово", emoji: g.emoji || null,
+        html: g.q.replace(/_{2,}/, `<span class="blank">&nbsp;&nbsp;&nbsp;</span>`),
+        ru: g.ru || "", answerText: g.opts[g.a], options: mcq(g.opts, g.a), say: g.opts[g.a],
+        src: { type: "grammar", unit: u.id, i: src.i }
+      };
+    }
+    if (src.type === "phrase") {
+      const p = u.phrases[src.i];
+      if (!p) return null;
+      return {
+        type: "order", ask: "Собери предложение", answer: p.en.replace(/[.?!,]/g, "").split(/\s+/),
+        speakText: p.en, ru: p.ru, emoji: p.e,
+        src: { type: "phrase", unit: u.id, i: src.i }
+      };
+    }
+    if (src.type === "story") {
+      const q = u.story && u.story.qs[src.i];
+      if (!q) return null;
+      return {
+        type: "choose", ask: "Вопрос к истории", emoji: q.emoji || null, text: q.q,
+        answerText: q.opts[q.a], options: mcq(q.opts, q.a), say: q.opts[q.a],
+        src: { type: "story", unit: u.id, i: src.i }
+      };
+    }
+    if (src.type === "extra") {
+      const e = buildExtra(u);
+      const it = e.items[src.i];
+      if (!it) return null;
+      return e.buckets ? Object.assign({}, it, { buckets: e.buckets }) : it;
+    }
+    return null;
+  }
+
+  /* короткая подпись слабого места — для списка родителю */
+  function describeSrc(src) {
+    const u = src && unitById(src.unit);
+    if (!u) return null;
+    const out = (emoji, en, ru) => ({ emoji: emoji || "🔤", en: en || "", ru: ru || "", unit: u.title });
+    if (src.type === "word") {
+      const v = allWords(u).find((x) => x.w === src.word);
+      return v ? out(v.e, v.w, v.ru) : null;
+    }
+    if (src.type === "grammar") {
+      const g = u.grammar[src.i];
+      if (!g) return null;
+      return out("✅", g.q.replace(/_{2,}/g, "___") + " → " + g.opts[g.a], g.ru);
+    }
+    if (src.type === "phrase") {
+      const p = u.phrases[src.i];
+      return p ? out(p.e || "💬", p.en, p.ru) : null;
+    }
+    if (src.type === "story") {
+      const q = u.story && u.story.qs[src.i];
+      return q ? out(q.emoji || "📖", q.q + " → " + q.opts[q.a], "") : null;
+    }
+    if (src.type === "extra") {
+      const e = buildExtra(u);
+      const it = e.items[src.i];
+      if (!it) return null;
+      if (it.type === "sort") {
+        const b = (e.buckets || [])[it.correct];
+        return out(it.emoji, it.word + (b ? " → " + b.name : ""), "");
+      }
+      const right = (it.options || []).filter((o) => o.correct).map((o) => o.label).join(", ");
+      return out(it.emoji, (it.text || "") + (right ? " → " + right : ""), "");
+    }
+    return null;
+  }
+
+  /* задания из очереди ошибок, до limit штук; режимы чередуются, чтобы слово не приедалось */
+  function mistakeItems(limit) {
+    const modes = ["read", "listen", "spell"];
+    const items = [];
+    weakList().forEach((w, i) => {
+      if (items.length >= limit) return;
+      const it = itemFromSrc(w.src, modes[i % modes.length]);
+      if (it) items.push(it);
+    });
+    return items;
+  }
+
+  /* по одному заданию из уже пройденных разделов */
+  function sampleFromAct(u, actId) {
+    if (actId === "words" || actId === "pairs") {
+      const v = pick(picVocab(u), 1)[0];
+      return v ? wordTask(u, v, Math.random() < 0.5 ? "read" : "listen") : null;
+    }
+    if (actId === "listen") return pick(buildListen(u), 1)[0] || null;
+    if (actId === "read") return pick(buildRead(u), 1)[0] || null;
+    if (actId === "spell") return pick(buildSpell(u), 1)[0] || null;
+    if (actId === "grammar") return pick(buildGrammar(u), 1)[0] || null;
+    if (actId === "order") return pick(buildOrder(u), 1)[0] || null;
+    if (actId === "story") return pick(buildStory(u), 1)[0] || null;
+    if (actId === "extra") {
+      const e = buildExtra(u);
+      const it = pick(e.items, 1)[0];
+      if (!it) return null;
+      return e.buckets ? Object.assign({}, it, { buckets: e.buckets }) : it;
+    }
+    return null;
+  }
+
+  function passedItems(n, skip) {
+    const pairs = [];
+    UNITS.forEach((u) => ACTS.forEach((a) => {
+      if (getStars(u.id + "/" + a.id) > 0) pairs.push({ u, a });
+    }));
+    const items = [], seen = new Set(skip || []);
+    for (let round = 0; round < 5 && items.length < n; round++) {
+      shuffle(pairs).forEach(({ u, a }) => {
+        if (items.length >= n) return;
+        const it = sampleFromAct(u, a.id);
+        if (!it) return;
+        const k = it.src ? srcKey(it.src) : "";
+        if (k && seen.has(k)) return;
+        if (k) seen.add(k);
+        items.push(it);
+      });
+    }
+    return items;
+  }
+
+  /* 10 заданий: ≈60% из ошибок, остальное — из уже пройденного */
+  function buildDaily(n) {
+    const size = n || DAILY_SIZE;
+    const want = Math.max(1, Math.round(size * 0.6));
+    let items = mistakeItems(want).slice(0, size);
+    const used = items.map((it) => (it.src ? srcKey(it.src) : "")).filter(Boolean);
+    const rest = size - items.length;
+    if (rest > 0) items = items.concat(passedItems(rest, used));
+    return shuffle(items);
   }
 
   /* ================================================================
@@ -2332,6 +2645,154 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
   }
 
   /* ================================================================
+     ТРЕНИРОВКА ДНЯ И СЛАБЫЕ СЛОВА
+     ================================================================ */
+  let DAY_PLAN = null;
+
+  function dailyCard() {
+    const n = weakList().length;
+    if (!n && !totalStars()) return "";
+    const title = n
+      ? `${n} ${plural(n, "слово ждёт", "слова ждут", "слов ждут")} повтора`
+      : "Всё повторено — закрепим пройденное";
+    const right = n ? `<span class="daily-badge">${n}</span>` : `<span class="resume-go">→</span>`;
+    return `<button class="resume daily" data-nav="#/day" aria-label="Тренировка дня, 3 минуты. ${esc(title)}">
+      <span class="resume-emoji">⚡</span>
+      <span class="resume-text">
+        <span class="resume-kicker">Тренировка дня · ≈3 минуты</span>
+        <span class="resume-title">${esc(title)}</span>
+      </span>
+      ${right}
+    </button>`;
+  }
+
+  function renderDay() {
+    const n = weakList().length;
+    DAY_PLAN = buildDaily(DAILY_SIZE);
+    const plan = DAY_PLAN;
+    if (!plan.length) {
+      root.innerHTML = `
+      ${topbar({ back: "#/" })}
+      <div class="wrap screen">
+        <div class="q-card" style="text-align:center">
+          <div class="r-emoji">🌱</div>
+          <h2>Пока нечего тренировать</h2>
+          <p>Пройди пару заданий в юните — и здесь появится короткая тренировка с повторением ошибок.</p>
+          <button class="btn primary" data-nav="#/">На главную</button>
+        </div>
+      </div>`;
+      return bindCommon();
+    }
+    const fromWeak = plan.filter((it) => it.src && STATE.mistakes[srcKey(it.src)]).length;
+    const fromDone = plan.length - fromWeak;
+    root.innerHTML = `
+    ${topbar({ back: "#/" })}
+    <div class="wrap screen">
+      <div class="unit-head">
+        <div class="big-emoji">⚡</div>
+        <div><h2>Тренировка дня</h2><div class="sub">≈3 минуты · ${plan.length} ${plural(plan.length, "задание", "задания", "заданий")}</div></div>
+      </div>
+      <div class="q-card">
+        <p class="train-lead">${n
+          ? `<b>${n} ${plural(n, "слово", "слова", "слов")}</b> ${plural(n, "ждёт", "ждут", "ждут")} повтора. Сначала возьмём то, что не получилось, потом — немного из пройденного.`
+          : "Очередь ошибок пуста. Повторим немного из пройденного, чтобы всё осталось в памяти."}</p>
+        <div class="train-plan">
+          <span>🩹 ${fromWeak} из ошибок</span>
+          <span>📚 ${fromDone} из пройденного</span>
+        </div>
+        <button class="btn primary" id="start" style="font-size:18px;padding:15px 26px">Начать тренировку ⚡</button>
+        <div class="row" style="margin-top:12px">
+          <button class="btn ghost" data-nav="#/weak">🎯 Слабые слова${n ? " · " + n : ""}</button>
+        </div>
+        <div class="hint-box">Ошибся — не страшно: слово вернётся в следующих тренировках. Три чистых повтора — и оно уйдёт из очереди.</div>
+      </div>
+    </div>`;
+    bindCommon();
+    const b = root.querySelector("#start");
+    if (b) b.addEventListener("click", () => startTraining("day"));
+  }
+
+  function renderWeak() {
+    const list = weakList();
+    root.innerHTML = `
+    ${topbar({ back: "#/" })}
+    <div class="wrap screen">
+      <div class="unit-head">
+        <div class="big-emoji">🎯</div>
+        <div><h2>Слабые слова</h2><div class="sub">${list.length
+          ? `${list.length} ${plural(list.length, "слово", "слова", "слов")} в очереди повтора`
+          : "очередь пуста"}</div></div>
+      </div>
+      ${list.length ? `
+        <div class="weak-list">
+          ${list.map((w) => {
+            const d = describeSrc(w.src);
+            if (!d) return "";
+            const left = Math.max(1, REVIEW_OK - w.ok);
+            return `<div class="weak-row">
+              <span class="w-emoji">${d.emoji}</span>
+              <span class="w-main">
+                <span class="w-en">${esc(d.en)}</span>
+                <span class="w-ru">${d.ru ? esc(d.ru) + " · " : ""}${esc(d.unit)}</span>
+              </span>
+              <span class="w-meta"><span class="w-n">${w.n}</span> ${plural(w.n, "ошибка", "ошибки", "ошибок")}<br>ещё ${left} ${plural(left, "повтор", "повтора", "повторов")}</span>
+            </div>`;
+          }).join("")}
+        </div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn ghost" data-nav="#/">На главную</button>
+          <button class="btn primary" id="train">Тренировать только их →</button>
+        </div>
+        <div class="hint-box">Этот экран — для родителя: здесь только слова и задания, где были ошибки. После трёх чистых повторов строка исчезает.</div>
+      ` : `
+        <div class="q-card" style="text-align:center">
+          <div class="r-emoji">🎉</div>
+          <h2>Слабых слов нет</h2>
+          <p>Все ошибки исправлены — очередь пуста. Так держать!</p>
+          <button class="btn primary" data-nav="#/">На главную</button>
+        </div>
+      `}
+    </div>`;
+    bindCommon();
+    const b = root.querySelector("#train");
+    if (b) b.addEventListener("click", () => startTraining("weak"));
+  }
+
+  function startTraining(kind) {
+    const weak = kind === "weak";
+    const items = weak
+      ? mistakeItems(12)
+      : (DAY_PLAN && DAY_PLAN.length ? DAY_PLAN : buildDaily(DAILY_SIZE));
+    DAY_PLAN = null;
+    if (!items.length) return renderWeak();
+    STATE.session = (STATE.session || 0) + 1;
+    saveState();
+    startItems({
+      items,
+      key: "training",
+      backHash: "#/",
+      nextHash: null,
+      title: weak ? "🎯 Слабые слова" : "⚡ Тренировка дня",
+      sub: weak ? "только то, что не получилось" : "≈3 минуты",
+      result: () => {
+        const left = weakList().length;
+        if (!left) {
+          return {
+            silent: true, celebrate: true, onlyHome: true,
+            emoji: "🏆", title: "Все ошибки исправлены!",
+            msg: "Очередь пуста — ни одного слабого слова. 🎉<br><small>Возвращайся завтра: новая тренировка займёт минуту.</small>"
+          };
+        }
+        return {
+          silent: true, onlyHome: true,
+          emoji: "⚡", title: "Тренировка пройдена",
+          msg: `Осталось повторить: <b>${left} ${plural(left, "слово", "слова", "слов")}</b>.<br><small>Загляни завтра — это всего ≈3 минуты.</small>`
+        };
+      }
+    });
+  }
+
+  /* ================================================================
      CERTIFICATE
      ================================================================ */
   function renderCert() {
@@ -2382,6 +2843,8 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
     if (parts[0] === "a" && parts[1] && parts[2]) return renderActivity(parts[1], parts[2]);
     if (parts[0] === "r" && parts[1]) { const r = REVIEWS.find((x) => x.id === parts[1]); if (r) return renderReview(r); }
     if (parts[0] === "cert") return renderCert();
+    if (parts[0] === "day") return renderDay();
+    if (parts[0] === "weak") return renderWeak();
     return renderHome();
   }
 
@@ -2393,6 +2856,8 @@ window.AUDIO = {"bird": "//NAxAAKmAIUd0EYAA6Z0zcgBCD4fEYPg/KA++T1HIP8oc8Tg+/4Pv/
   try {
     if (!history.state || !history.state.pu) history.replaceState({ pu: 1 }, "", location.href);
   } catch (e) {}
+
+  try { pruneMistakes(); } catch (e) {}
 
   render();
 
