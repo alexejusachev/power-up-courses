@@ -129,6 +129,21 @@ body {
 .tile .t-stars { position: absolute; top: 14px; right: 14px; font-size: 13px; letter-spacing: 1px; }
 .tile.done { outline: 3px solid #ffe1a1; outline-offset: -3px; }
 
+/* ---------- карта пути ---------- */
+.umap{display:flex;align-items:flex-start;gap:6px;overflow-x:auto;padding:14px 2px 6px;margin-top:16px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.umap::-webkit-scrollbar{display:none}
+.umap-node{position:relative;flex:0 0 auto;width:56px;display:flex;flex-direction:column;align-items:center;gap:4px;
+  border:none;background:transparent;cursor:pointer;font-family:var(--font);padding:0}
+.umap-node::after{content:"";position:absolute;top:23px;left:56px;width:6px;height:3px;border-radius:2px;background:#e6d9c4}
+.umap-node:last-child::after{display:none}
+.umap-emoji{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;
+  background:#fff;border:3px solid #eee3d2;box-shadow:0 3px 0 rgba(0,0,0,.05)}
+.umap-node.part .umap-emoji{border-color:#f7b731;background:#fff8e6}
+.umap-node.done .umap-emoji{border-color:#35b56a;background:#eefbf2}
+.umap-tag{font-size:11px;font-weight:800;color:var(--ink-soft)}
+.umap-node.done .umap-tag{color:#2c8f57}
+
 /* ---------- «Продолжить» на главной ---------- */
 .resume{display:flex;align-items:center;gap:14px;width:100%;margin:18px 0 4px;padding:16px 18px;
   border:1px solid #f6e3c0;border-radius:22px;cursor:pointer;text-align:left;font-family:var(--font);
@@ -1502,6 +1517,8 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
         </div>
       </div>
 
+      ${unitMap()}
+
       ${continueCard()}
 
       <div class="section-title">Юниты</div>
@@ -1564,6 +1581,19 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     const u = UNITS.find((x) => unitStars(x) === 0) || UNITS[0];
     const a = ACTS.find((x) => getStars(u.id + "/" + x.id) === 0) || ACTS[0];
     return { uId: u.id, aId: a.id, title: u.title, act: a.name, emoji: u.emoji, actEmoji: a.emoji, fresh: true };
+  }
+
+  function unitMap() {
+    const nodes = UNITS.map((u) => {
+      const st = unitStars(u);
+      const max = ACTS.length * 3;
+      const cls = st >= max ? " done" : st > 0 ? " part" : "";
+      return `<button class="umap-node${cls}" data-nav="#/u/${u.id}" aria-label="${esc(u.title)}">
+        <span class="umap-emoji">${u.emoji}</span>
+        <span class="umap-tag">${esc(u.tag)}</span>
+      </button>`;
+    }).join("");
+    return `<div class="umap" aria-label="Карта курса">${nodes}</div>`;
   }
 
   function continueCard() {
