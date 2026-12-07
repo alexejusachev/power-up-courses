@@ -379,6 +379,23 @@ body {
 .speak-btn.slow { width: 48px; height: 48px; font-size: 23px; background: #e6f2e2; }
 .say-hint { text-align: center; font-size: 12.5px; color: var(--ink-soft); margin: 10px 0 2px; min-height: 18px; }
 
+/* ---------- диктант ---------- */
+.dict-cells { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
+.dcell { width: 40px; height: 50px; border-radius: 11px; border: 2px dashed #dcc9a8; background: #fffdf7;
+  font-family: var(--font-en); font-size: 22px; font-weight: 800; color: var(--ink); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.dcell.filled { border-style: solid; border-color: #f0c98a; background: #fff3d9; }
+.dcell .dghost { color: #c9b79a; font-size: 20px; }
+.dsep { width: 12px; display: grid; place-items: center; font-family: var(--font-en); font-size: 22px; color: #a89a86; }
+.dict-tiles { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 16px; }
+.dtile { min-width: 46px; height: 50px; padding: 0 10px; border: none; border-radius: 12px; background: #f2e9d8;
+  font-family: var(--font-en); font-size: 21px; font-weight: 800; color: var(--ink); cursor: pointer;
+  box-shadow: 0 4px 0 rgba(0,0,0,.08); transition: transform .12s; }
+.dtile:active { transform: translateY(2px); }
+@media (max-width: 420px) {
+  .dcell { width: 32px; height: 42px; font-size: 18px; }
+  .dtile { min-width: 40px; height: 44px; font-size: 18px; }
+}
+
 @media print {
   .topbar, .act-top, .dots, .btn, .footer-note, .icon-btn { display: none !important; }
   body { background: #fff; }
@@ -1379,6 +1396,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     { id: "listen",  name: "Слушай",      emoji: "🎧", hint: "Услышь слово" },
     { id: "read",    name: "Читай",       emoji: "👀", hint: "Слово к картинке" },
     { id: "spell",   name: "Буквы",       emoji: "✏️", hint: "Первая буква" },
+    { id: "dictation", name: "Диктант",   emoji: "🔤", hint: "Собери слово" },
     { id: "pairs",   name: "Пары",        emoji: "🧠", hint: "Найди пару" },
     { id: "order",   name: "Предложения", emoji: "🧩", hint: "Собери фразу" },
     { id: "grammar", name: "Грамматика",  emoji: "✅", hint: "Выбери слово" },
@@ -1892,11 +1910,12 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
   function openParents() {
     const bg = modal(`
       <h2>Для родителей</h2>
-      <p>Курс повторяет лексику и грамматику <b>Power Up! 1</b> (Pupil’s Book + Activity Book): вводный раздел и 9 юнитов, 9 типов заданий в каждом, три теста и большой итоговый тест.</p>
+      <p>Курс повторяет лексику и грамматику <b>Power Up! 1</b> (Pupil’s Book + Activity Book): вводный раздел и 9 юнитов, 10 типов заданий в каждом, три теста и большой итоговый тест.</p>
       <ul>
         <li><b>Слова</b> — карточка с картинкой, слово произносится вслух, на обороте перевод.</li>
         <li><b>Слушай / Читай</b> — узнавание слова на слух и в письме.</li>
         <li><b>Буквы</b> — первая буква слова (раздел Sounds and spelling: p/b, th/t, звук /k/, s, h, l, j).</li>
+        <li><b>Диктант</b> — собрать слово целиком из плиток-букв; слова с пробелом и дефисом тоже.</li>
         <li><b>Пары</b> — игра «мемори»: картинка + слово.</li>
         <li><b>Предложения</b> — собрать фразу из слов (порядок слов).</li>
         <li><b>Грамматика</b> — выбор нужной формы.</li>
@@ -2050,6 +2069,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
       const card = root.querySelector("#card");
       if (it.type === "order") renderOrder(card, it);
       else if (it.type === "sort") renderSort(card, it);
+      else if (it.type === "dictation") renderDictation(card, it);
       else renderChoose(card, it);
     }
 
@@ -2065,10 +2085,10 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
       }
       setTimeout(() => { idx++; renderCard(); }, 950);
     }
-    function wrongAnswer(it) {
+    function wrongAnswer(it, limit) {
       if (!it._bad) { it._bad = true; mistakes++; noteWrong(it.src); }
       tries++;
-      return tries >= 2;
+      return tries >= (limit || 2);
     }
 
     function setFeedback(ok, text) {
@@ -2236,6 +2256,94 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     }
 
     
+    function renderDictation(card, it) {
+      const slots = new Array(it.letters.length).fill(null);
+      let pool = it.tiles.slice();
+      let hint = false;
+
+      function draw(feedback, cls) {
+        const filled = slots.every(Boolean);
+        card.innerHTML = `
+          <div class="q-card">
+            <div class="q-ask">${esc(it.ask || "Собери слово")}</div>
+            <div class="q-main" style="min-height:auto">
+              <div class="q-emoji">${it.emoji || "🔤"}</div>
+              <div class="dict-cells" id="cells">
+                ${it.layout.map((c) => {
+                  if (c.sep) return `<span class="dsep">${c.sep === " " ? "" : esc(c.sep)}</span>`;
+                  const t = slots[c.k];
+                  const ghost = (hint && c.k === 0 && !t) ? `<span class="dghost">${esc(it.letters[0])}</span>` : "";
+                  return `<button class="dcell ${t ? "filled" : ""}" data-s="${c.k}" aria-label="клетка ${c.k + 1}">${t ? esc(t.ch) : ghost}</button>`;
+                }).join("")}
+              </div>
+            </div>
+            <div class="dict-tiles" id="tiles">
+              ${pool.map((t) => `<button class="dtile" data-t="${t.id}">${esc(t.ch)}</button>`).join("")}
+            </div>
+            <div class="row" style="margin-top:16px">
+              <button class="btn ghost" id="say" title="Слушать">🔊</button>
+              <button class="btn primary" id="check" ${filled ? "" : "disabled"}>Проверить</button>
+            </div>
+            <div class="feedback ${cls || ""}" id="fb">${feedback || ""}</div>
+          </div>`;
+        card.querySelector("#say").addEventListener("click", () => speak(it.word, 0, true));
+        card.querySelectorAll(".dtile").forEach((b) => {
+          b.addEventListener("click", () => {
+            if (locked) return;
+            const id = b.getAttribute("data-t");
+            const at = pool.findIndex((t) => t.id === id);
+            const empty = slots.indexOf(null);
+            if (at === -1 || empty === -1) return;
+            slots[empty] = pool.splice(at, 1)[0];
+            draw();
+          });
+        });
+        card.querySelectorAll(".dcell").forEach((b) => {
+          b.addEventListener("click", () => {
+            if (locked) return;
+            const k = +b.getAttribute("data-s");
+            if (!slots[k]) return;
+            pool.push(slots[k]);
+            slots[k] = null;
+            draw();
+          });
+        });
+        const chk = card.querySelector("#check");
+        if (chk) chk.addEventListener("click", check);
+      }
+
+      function check() {
+        if (locked || !slots.every(Boolean)) return;
+        if (slots.map((t) => t.ch).join("") === it.letters.join("")) {
+          locked = true;
+          sfxOk(); speak(it.word, 0, true);
+          const f = card.querySelector("#fb");
+          f.className = "feedback ok";
+          f.textContent = "Правильно! ✅ " + it.word;
+          afterCorrect(tries === 0 && !it._bad, it);
+          return;
+        }
+        const done = wrongAnswer(it, 3);
+        sfxNo();
+        if (done) {
+          locked = true;
+          slots.length = 0;
+          it.letters.forEach((c, i) => slots.push({ id: "fix" + i, ch: c }));
+          pool = [];
+          draw("Вот как пишется слово: " + it.word, "no");
+          speak(it.word, 0, true);
+          setTimeout(() => { idx++; renderCard(); }, 2400);
+        } else if (tries >= 2) {
+          hint = true;
+          draw("Подсказка: первая буква — " + it.letters[0] + ". Попробуй ещё 💡", "no");
+        } else {
+          draw("Почти! Проверь порядок букв 💡", "no");
+        }
+      }
+
+      draw();
+    }
+
     function renderSort(card, it) {
       const buckets = it.buckets || cfg.buckets || [];
       card.innerHTML = `
@@ -2347,6 +2455,45 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
         src: { type: "word", unit: u.id, word: v.w }
       };
     });
+  }
+
+  /* «Диктант»: собрать слово из плиток-букв; пробел и дефис показываем как разделители */
+  function dictationItem(u, v) {
+    const letters = v.w.toUpperCase().split("").filter((ch) => /[A-Z]/.test(ch));
+    const layout = [];
+    let k = 0;
+    v.w.toUpperCase().split("").forEach((ch) => {
+      if (ch === " ") layout.push({ sep: " " });
+      else if (ch === "-" || ch === "'") layout.push({ sep: ch });
+      else layout.push({ k: k++ });
+    });
+    const alphabet = "ABCDEFGHIJKLMNOPRSTUVWY".split("");
+    const extras = pick(alphabet.filter((c) => letters.indexOf(c) === -1), 3);
+    const tiles = shuffle(
+      letters.map((c, i) => ({ id: "n" + i, ch: c }))
+        .concat(extras.map((c, i) => ({ id: "x" + i, ch: c })))
+    );
+    return {
+      type: "dictation", ask: "Собери слово", emoji: v.e || null,
+      word: v.w, letters: letters, layout: layout, tiles: tiles,
+      answerText: v.w, say: v.w,
+      src: { type: "word", unit: u.id, word: v.w }
+    };
+  }
+
+  function buildDictation(u) {
+    const seen = new Set();
+    const pool = picVocab(u).concat(u.phonicsWords || []).filter((v) => {
+      if (!v.w || seen.has(v.w)) return false;
+      if (v.w.length < 3 || v.w.length > 10) return false;
+      if (!/^[A-Za-z' -]+$/.test(v.w)) return false;
+      seen.add(v.w);
+      return true;
+    });
+    const tricky = pool.filter((v) => /[ -]/.test(v.w));       // слова с пробелом или дефисом — обязательно
+    const simple = shuffle(pool.filter((v) => tricky.indexOf(v) === -1));
+    const chosen = tricky.slice(0, 2).concat(simple).slice(0, 6);
+    return chosen.map((v) => dictationItem(u, v));
   }
 
   function buildGrammar(u) {
@@ -2623,6 +2770,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     if (actId === "listen") items = buildListen(u);
     else if (actId === "read") items = buildRead(u);
     else if (actId === "spell") items = buildSpell(u);
+    else if (actId === "dictation") items = buildDictation(u);
     else if (actId === "grammar") items = buildGrammar(u);
     else if (actId === "order") items = buildOrder(u);
     else if (actId === "extra") { const e = buildExtra(u); items = e.items; extra = { buckets: e.buckets, note: e.note }; }
