@@ -75,6 +75,17 @@ body{
   font-size:13.5px;color:var(--ink-soft);line-height:1.6}
 .footer-note{margin-top:26px;text-align:center;font-size:12px;color:#a89a86;line-height:1.7}
 
+/* ---------- «Продолжить» на главной курса ---------- */
+.resume{display:flex;align-items:center;gap:14px;width:100%;margin:18px 0 4px;padding:16px 18px;
+  border:1px solid #f6e3c0;border-radius:22px;cursor:pointer;text-align:left;font-family:var(--font);
+  background:linear-gradient(135deg,#fff3d6,#ffe7c2);box-shadow:var(--shadow)}
+.resume:active{transform:translateY(2px)}
+.resume-emoji{font-size:34px;line-height:1}
+.resume-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.resume-kicker{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#a4690a;font-weight:800}
+.resume-title{font-family:var(--font-en);font-size:18px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.resume-go{font-size:22px;color:#b4690a;font-weight:800}
+
 /* ---------- сцена с курсом ---------- */
 #stage{position:fixed;inset:0;z-index:100;background:#fff8ec;display:none}
 #stage.on{display:block}
@@ -148,11 +159,20 @@ var RAW = {"pu0":"<!DOCTYPE html>\n<html lang=\"ru\">\n<head>\n<meta charset=\"u
 function readStars(key) {
   try {
     var s = JSON.parse(localStorage.getItem(key) || "null");
-    if (!s || !s.stars) return { stars: 0, name: "" };
+    if (!s || !s.stars) return { stars: 0, name: "", last: "" };
     var sum = 0;
     for (var k in s.stars) if (Object.prototype.hasOwnProperty.call(s.stars, k)) sum += s.stars[k] || 0;
-    return { stars: sum, name: s.name || "" };
-  } catch (e) { return { stars: 0, name: "" }; }
+    return { stars: sum, name: s.name || "", last: s.last || "" };
+  } catch (e) { return { stars: 0, name: "", last: "" }; }
+}
+
+/* «u5/grammar» → «юнит 5», «hello/words» → «Hello» */
+function lastLabel(last) {
+  var u = String(last || "").split("/")[0];
+  if (!u) return "";
+  if (/^u\d+$/.test(u)) return "юнит " + u.slice(1);
+  if (u === "hello") return "Hello";
+  return u;
 }
 
 function render() {
@@ -166,6 +186,8 @@ function render() {
     var done = pct >= 100 ? "🏅" : stars > 0 ? "⭐" : "";
     var items = (c.points || []).map(function (t) { return "<li>" + t + "</li>"; }).join("");
     var who = p.name ? " · " + p.name : "";
+    var where = lastLabel(p.last);
+    var goLabel = where ? "Продолжить · " + where : "Открыть курс →";
     return '<button class="card" data-id="' + c.id + '" style="--tint:' + c.color + '">' +
       '<span class="c-done">' + done + '</span>' +
       '<div class="c-emoji">' + c.emoji + '</div>' +
@@ -174,20 +196,28 @@ function render() {
       '<ul>' + items + '</ul>' +
       '<div class="c-bar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="c-lbl"><span>Пройдено на ' + pct + '%</span><span>' + stars + ' / ' + max + ' ⭐</span></div>' +
-      '<span class="c-go">Открыть курс →</span>' +
+      '<span class="c-go" data-last="' + (p.last || "") + '">' + goLabel + '</span>' +
     '</button>';
   }).join("");
   document.getElementById("cards").innerHTML = html;
   document.getElementById("total").textContent = total;
   Array.prototype.forEach.call(document.querySelectorAll(".card"), function (b) {
-    b.addEventListener("click", function () { openCourse(b.getAttribute("data-id")); });
+    var id = b.getAttribute("data-id");
+    b.addEventListener("click", function () { openCourse(id, ""); });
+    var go = b.querySelector(".c-go");
+    if (go) {
+      go.addEventListener("click", function (e) {
+        e.stopPropagation();
+        openCourse(id, go.getAttribute("data-last") || "");
+      });
+    }
   });
 }
 
 /* -------------------------------------------------------------- открыть курс */
 var curUrl = null;
 
-function openCourse(id) {
+function openCourse(id, hash) {
   var c = COURSES.filter(function (x) { return x.id === id; })[0];
   if (!c || !RAW[id]) return;
   var frame = document.getElementById("frame");
@@ -202,7 +232,7 @@ function openCourse(id) {
   var blob = new Blob([RAW[id]], { type: "text/html;charset=utf-8" });
   curUrl = URL.createObjectURL(blob);
   frame.onload = function () { loading.style.display = "none"; frame.style.visibility = "visible"; };
-  frame.src = curUrl;
+  frame.src = curUrl + (hash ? "#" + hash : "");
   stage.classList.add("on");
   document.body.style.overflow = "hidden";
   if (history.pushState) { try { history.pushState({ stage: 1 }, ""); } catch (e) {} }
