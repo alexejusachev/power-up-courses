@@ -231,6 +231,7 @@ body {
   font-family: var(--font-en);
 }
 .opt.emoji-opt { font-size: 40px; min-height: 88px; font-family: var(--font); }
+.opt.emoji-opt svg { width: 1.3em; height: 1.3em; vertical-align: -.2em; }   /* свои пиктограммы крупнее emoji */
 .opt:hover { border-color: #ffd479; background: #fff; transform: translateY(-2px); }
 .opt:active { transform: translateY(1px); }
 .opt.correct { border-color: var(--ok); background: #e9f9ef; animation: pop .32s ease; }
@@ -513,6 +514,292 @@ function dot(fill, stroke) {
   return ic('<circle cx="50" cy="50" r="33" fill="' + fill + '"' + (stroke ? ' stroke="' + stroke + '" stroke-width="4"' : '') + '/>');
 }
 
+/* ============================================================
+   ПЛОСКИЙ НАБОР ПИКТОГРАММ — Hello и юниты 1–3
+   Один стиль: мягкие формы, 2–3 цвета из общей палитры, без обводок
+   ============================================================ */
+const P = {
+  ink: "#3b3230", paper: "#fffdf7", line: "#e2d3bb",
+  orange: "#f0871f", coral: "#e8554d", blue: "#4a8bd6", green: "#59b06b",
+  violet: "#b07bd4", yellow: "#f7c431", pink: "#f7a1b8", grey: "#b9b2a9",
+  brown: "#b47a42", brown2: "#d79a5b", skin: "#f7cba6", skin2: "#e0b184",
+  dark: "#4a3b33", white: "#ffffff", cream: "#fff3d9"
+};
+const SH = '<ellipse cx="50" cy="91" rx="23" ry="4.5" fill="#000" opacity=".07"/>';
+
+/* ---------- цифры ---------- */
+function numeral(n, color) {
+  return ic('<rect x="21" y="13" width="58" height="74" rx="16" fill="' + color + '"/>' +
+    '<rect x="21" y="13" width="58" height="24" rx="12" fill="#fff" opacity=".16"/>' +
+    '<text x="50" y="70" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="' +
+    (n === 10 ? 38 : 44) + '" font-weight="800" fill="#fff">' + n + '</text>');
+}
+
+/* ---------- люди: голова + плечи, различия — причёска, цвет, аксессуар ---------- */
+function avatar(o) {
+  o = o || {};
+  const skin = o.skin || P.skin;
+  const hair = o.grey ? "#d3cbc1" : (o.hair || P.dark);
+  const cloth = o.cloth || P.blue;
+  const long = o.long
+    ? '<path d="M30 47c0-14 9-24 20-24s20 10 20 24v15c0 5-4 7-7 4V49c-3 2-8 3-13 3s-10-1-13-3v17c-3 3-7 1-7-4z" fill="' + hair + '"/>'
+    : '<path d="M31 45c0-13 8-22 19-22s19 9 19 22c0 3-2 4-4 2-3-4-8-6-15-6s-12 2-15 6c-2 2-4 1-4-2z" fill="' + hair + '"/>';
+  const glasses = o.glasses
+    ? '<g fill="none" stroke="' + P.ink + '" stroke-width="2.4"><circle cx="42" cy="48" r="7"/><circle cx="58" cy="48" r="7"/><path d="M49 48h2"/></g>'
+    : '';
+  return ic(SH + '<path d="M20 90c0-14 14-21 30-21s30 7 30 21z" fill="' + cloth + '"/>' +
+    '<circle cx="50" cy="47" r="20" fill="' + skin + '"/>' + hair +
+    '<circle cx="43" cy="49" r="2.7" fill="' + P.ink + '"/><circle cx="57" cy="49" r="2.7" fill="' + P.ink + '"/>' +
+    '<path d="M46 56c2 2 6 2 8 0" stroke="' + P.ink + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+    glasses + (o.extra || ''));
+}
+
+/* ---------- звери: одна голова, различия — уши, морда, пятна ---------- */
+function animalHead(base, ears, muzzle, extra) {
+  return ic(SH + ears +
+    '<ellipse cx="50" cy="50" rx="26" ry="25" fill="' + base + '"/>' +
+    (muzzle || '') +
+    '<circle cx="41" cy="45" r="3.4" fill="' + P.ink + '"/><circle cx="59" cy="45" r="3.4" fill="' + P.ink + '"/>' +
+    '<circle cx="42.5" cy="43.6" r="1.2" fill="#fff"/><circle cx="60.5" cy="43.6" r="1.2" fill="#fff"/>' +
+    (extra || ''));
+}
+
+/* ---------- лица-настроения для прилагательных ---------- */
+function mood(bg, eyes, mouth, extra) {
+  return ic('<circle cx="50" cy="50" r="34" fill="' + bg + '"/>' + eyes + mouth + (extra || ''));
+}
+const EYES_HAPPY = '<path d="M34 45c3-5 9-5 12 0M54 45c3-5 9-5 12 0" stroke="' + P.ink + '" stroke-width="3.4" fill="none" stroke-linecap="round"/>';
+const EYES_DOTS = '<circle cx="40" cy="45" r="4" fill="' + P.ink + '"/><circle cx="60" cy="45" r="4" fill="' + P.ink + '"/>';
+const SOLE = '<ellipse cx="48" cy="60" rx="15" ry="25" fill="#f7cba6"/>' +
+  '<circle cx="34" cy="30" r="5" fill="#f7cba6"/><circle cx="44" cy="26" r="4.6" fill="#f7cba6"/>' +
+  '<circle cx="53" cy="28" r="4.2" fill="#f7cba6"/><circle cx="61" cy="34" r="3.6" fill="#f7cba6"/>';
+
+/* ============================================================
+   ИКОНКИ
+   ============================================================ */
+const I = {
+  /* ---- Hello: цифры ---- */
+  n1: numeral(1, P.coral), n2: numeral(2, P.blue), n3: numeral(3, P.green),
+  n4: numeral(4, P.orange), n5: numeral(5, P.violet), n6: numeral(6, P.yellow),
+  n7: numeral(7, P.pink), n8: numeral(8, P.brown), n9: numeral(9, P.blue),
+  n10: numeral(10, P.green),
+
+  /* ---- Unit 1: школа ---- */
+  pencil: ic('<g transform="rotate(16 50 50)">' +
+    '<rect x="34" y="12" width="18" height="58" rx="4" fill="' + P.yellow + '"/>' +
+    '<rect x="34" y="12" width="18" height="12" rx="4" fill="' + P.pink + '"/>' +
+    '<rect x="34" y="24" width="18" height="3" fill="#e0a92a"/>' +
+    '<path d="M34 70h18l-9 15z" fill="#f0c090"/>' +
+    '<path d="M41 80l2 5 2-5z" fill="' + P.ink + '"/></g>'),
+  pen: ic('<g transform="rotate(16 50 50)">' +
+    '<rect x="38" y="14" width="16" height="54" rx="7" fill="' + P.blue + '"/>' +
+    '<rect x="38" y="14" width="16" height="9" rx="4" fill="#3a78bd"/>' +
+    '<rect x="54" y="22" width="4" height="22" rx="2" fill="#b9b2a9"/>' +
+    '<path d="M38 68h16l-8 14z" fill="#cfc7bd"/>' +
+    '<path d="M44 79h4l-2 3z" fill="' + P.ink + '"/></g>'),
+  crayon: ic('<g transform="rotate(16 50 50)">' +
+    '<path d="M34 30l10-14 10 14v42H34z" fill="' + P.coral + '"/>' +
+    '<rect x="34" y="42" width="20" height="18" fill="#fffdf7"/>' +
+    '<path d="M34 47h20M34 55h20" stroke="' + P.coral + '" stroke-width="2.6"/>' +
+    '<rect x="34" y="60" width="20" height="12" rx="3" fill="#c8433c"/></g>'),
+  book: ic('<rect x="22" y="18" width="56" height="64" rx="6" fill="' + P.blue + '"/>' +
+    '<rect x="22" y="18" width="12" height="64" rx="6" fill="#3a78bd"/>' +
+    '<rect x="40" y="23" width="33" height="54" rx="3" fill="' + P.paper + '"/>' +
+    '<path d="M46 36h20M46 45h20M46 54h13" stroke="#dcc7a6" stroke-width="3" stroke-linecap="round"/>'),
+  bag: ic(SH +
+    '<path d="M36 28c0-7 5-12 12-12h4c7 0 12 5 12 12" fill="none" stroke="#c8433c" stroke-width="6" stroke-linecap="round"/>' +
+    '<path d="M20 44c0-10 7-17 16-17h28c9 0 16 7 16 17l3 34c1 8-5 12-12 12H29c-7 0-13-4-12-12z" fill="' + P.coral + '"/>' +
+    '<path d="M20 46c0-10 7-17 16-17h28c9 0 16 7 16 17z" fill="#d6473f"/>' +
+    '<path d="M31 44v30M69 44v30" stroke="#e0645c" stroke-width="3.4" stroke-linecap="round"/>' +
+    '<rect x="33" y="54" width="34" height="20" rx="8" fill="#d6473f"/>' +
+    '<rect x="44" y="50" width="12" height="8" rx="3" fill="' + P.yellow + '"/>'),
+  ruler: ic('<g transform="rotate(-18 50 50)">' +
+    '<rect x="12" y="38" width="76" height="22" rx="5" fill="' + P.yellow + '"/>' +
+    '<path d="M22 38v8M32 38v12M42 38v8M52 38v12M62 38v8M72 38v12" stroke="#c99a22" stroke-width="2.6"/>' +
+    '<circle cx="18" cy="49" r="2.4" fill="#c99a22"/></g>'),
+  chair: ic(SH + '<rect x="32" y="14" width="36" height="34" rx="8" fill="' + P.brown + '"/>' +
+    '<rect x="26" y="46" width="48" height="14" rx="6" fill="' + P.brown2 + '"/>' +
+    '<rect x="30" y="60" width="7" height="26" rx="3" fill="#8a5a2b"/>' +
+    '<rect x="63" y="60" width="7" height="26" rx="3" fill="#8a5a2b"/>'),
+  classroom: ic('<rect x="10" y="16" width="80" height="64" rx="8" fill="#fdf0d9" stroke="#ecdcc2" stroke-width="2"/>' +
+    '<rect x="20" y="28" width="44" height="26" rx="4" fill="#2f7d4f"/>' +
+    '<path d="M26 36h20M26 44h14" stroke="#bfe3cd" stroke-width="3" stroke-linecap="round"/>' +
+    '<rect x="14" y="62" width="20" height="10" rx="3" fill="' + P.brown2 + '"/>' +
+    '<rect x="40" y="62" width="20" height="10" rx="3" fill="' + P.brown2 + '"/>' +
+    '<rect x="66" y="62" width="14" height="10" rx="3" fill="' + P.brown2 + '"/>'),
+  teacher: ic(SH +
+    '<rect x="56" y="14" width="34" height="26" rx="4" fill="#2f7d4f"/>' +
+    '<path d="M62 23h22M62 30h12" stroke="#bfe3cd" stroke-width="3" stroke-linecap="round"/>' +
+    '<path d="M8 90c0-14 13-21 31-21s31 7 31 21z" fill="#7a8fa6"/>' +
+    '<circle cx="42" cy="47" r="19" fill="#f7cba6"/>' +
+    '<path d="M24 45c0-12 8-20 18-20s18 8 18 20c0 3-2 3-4 1-3-4-8-6-14-6s-11 2-14 6c-2 2-4 2-4-1z" fill="#8a5a2b"/>' +
+    '<circle cx="35" cy="49" r="2.6" fill="' + P.ink + '"/><circle cx="49" cy="49" r="2.6" fill="' + P.ink + '"/>' +
+    '<path d="M38 56c2 2 6 2 8 0" stroke="' + P.ink + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+    '<g fill="none" stroke="' + P.ink + '" stroke-width="2.2"><circle cx="34" cy="49" r="6"/><circle cx="50" cy="49" r="6"/><path d="M40 49h4"/></g>' +
+    '<path d="M62 54l14-8" stroke="' + P.brown + '" stroke-width="3.4" stroke-linecap="round"/>'),
+
+  door: ic('<rect x="26" y="12" width="48" height="76" rx="6" fill="' + P.cream + '"/>' +
+    '<rect x="31" y="17" width="38" height="71" rx="4" fill="' + P.brown2 + '"/>' +
+    '<rect x="35" y="24" width="30" height="24" rx="3" fill="#c98b52"/>' +
+    '<rect x="35" y="54" width="30" height="26" rx="3" fill="#c98b52"/>' +
+    '<circle cx="62" cy="52" r="3.4" fill="' + P.yellow + '"/>'),
+  window: ic('<rect x="18" y="16" width="64" height="68" rx="7" fill="' + P.paper + '" stroke="#cfd9e2" stroke-width="3"/>' +
+    '<rect x="23" y="21" width="26" height="27" rx="3" fill="#bfe3f5"/>' +
+    '<rect x="51" y="21" width="26" height="27" rx="3" fill="#d7eefb"/>' +
+    '<rect x="23" y="50" width="26" height="29" rx="3" fill="#d7eefb"/>' +
+    '<rect x="51" y="50" width="26" height="29" rx="3" fill="#bfe3f5"/>' +
+    '<path d="M50 16v68M18 50h64" stroke="' + P.paper + '" stroke-width="5"/>'),
+  paper: ic('<path d="M26 12h34l16 16v60H26z" fill="' + P.paper + '" stroke="#e0d3bd" stroke-width="2.5"/>' +
+    '<path d="M60 12l16 16H60z" fill="#eee3d0"/>' +
+    '<path d="M34 40h28M34 50h28M34 60h16" stroke="#d9c9af" stroke-width="3.4" stroke-linecap="round"/>'),
+  colorPurple: dot(P.violet),
+  colorBrown: dot(P.brown),
+
+  /* ---- Unit 2: люди и тело ---- */
+  family: ic('<circle cx="26" cy="34" r="12" fill="#f7cba6"/><path d="M8 88c0-13 8-22 18-22s18 9 18 22z" fill="' + P.blue + '"/>' +
+    '<circle cx="74" cy="34" r="12" fill="#f7cba6"/><path d="M56 88c0-13 8-22 18-22s18 9 18 22z" fill="' + P.violet + '"/>' +
+    '<circle cx="40" cy="56" r="10" fill="#f7cba6"/><path d="M26 86c0-10 6-17 14-17s14 7 14 17z" fill="' + P.coral + '"/>' +
+    '<circle cx="62" cy="56" r="10" fill="#f7cba6"/><path d="M48 86c0-10 6-17 14-17s14 7 14 17z" fill="' + P.green + '"/>'),
+  mum: avatar({ hair: "#8a5a2b", long: true, cloth: P.pink }),
+  dad: avatar({ hair: P.dark, cloth: P.blue }),
+  sister: avatar({ hair: P.orange, long: true, cloth: P.pink, extra: '<circle cx="26" cy="52" r="7" fill="' + P.orange + '"/><circle cx="74" cy="52" r="7" fill="' + P.orange + '"/>' }),
+  brother: avatar({ hair: "#8a5a2b", cloth: P.green }),
+  grandma: avatar({ grey: true, long: true, cloth: P.violet, glasses: true }),
+  grandpa: avatar({ grey: true, cloth: "#7a8fa6", glasses: true, extra: '<path d="M42 56c3 3 13 3 16 0" stroke="#d3cbc1" stroke-width="4" fill="none" stroke-linecap="round"/>' }),
+  baby: avatar({ hair: P.brown, cloth: P.yellow, extra: '<path d="M50 24c2-7 8-9 11-6" stroke="#8a5a2b" stroke-width="3.4" fill="none" stroke-linecap="round"/>' }),
+  father: avatar({ hair: P.dark, cloth: P.blue, extra: '<path d="M50 62l-6 8 6 20 6-20z" fill="' + P.coral + '"/>' + '<path d="M50 62l-4 3 4 3 4-3z" fill="#c8433c"/>' }),
+  body: ic('<circle cx="50" cy="17" r="11" fill="#f7cba6"/>' +
+    '<path d="M50 30v26" stroke="' + P.violet + '" stroke-width="14" stroke-linecap="round"/>' +
+    '<path d="M50 36L30 52M50 36l20 16" stroke="' + P.violet + '" stroke-width="9" stroke-linecap="round"/>' +
+    '<path d="M50 54L38 84M50 54l12 30" stroke="' + P.blue + '" stroke-width="10" stroke-linecap="round"/>'),
+  hair: ic('<path d="M24 66c0-22 11-36 26-36s26 14 26 36c0 7-7 5-10 0-4-7-8-10-16-10s-12 3-16 10c-3 5-10 7-10 0z" fill="' + P.brown + '"/>' +
+    '<path d="M38 44c4-6 9-9 12-9M62 44c-3-4-6-7-9-8" stroke="#8a5a2b" stroke-width="2.6" fill="none" stroke-linecap="round"/>'),
+  eyes: ic('<ellipse cx="34" cy="52" rx="15" ry="10" fill="#fff" stroke="#e0d3bd" stroke-width="2"/>' +
+    '<ellipse cx="66" cy="52" rx="15" ry="10" fill="#fff" stroke="#e0d3bd" stroke-width="2"/>' +
+    '<circle cx="36" cy="52" r="5.4" fill="' + P.dark + '"/><circle cx="64" cy="52" r="5.4" fill="' + P.dark + '"/>' +
+    '<circle cx="38" cy="50" r="1.8" fill="#fff"/><circle cx="66" cy="50" r="1.8" fill="#fff"/>'),
+  ears: ic('<path d="M14 46c0-10 6-16 13-16s11 6 11 14-5 20-13 20-11-8-11-18z" fill="' + P.skin + '"/>' +
+    '<path d="M22 46c0-5 3-8 6-8" stroke="' + P.skin2 + '" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+    '<path d="M86 46c0-10-6-16-13-16s-11 6-11 14 5 20 13 20 11-8 11-18z" fill="' + P.skin + '"/>' +
+    '<path d="M78 46c0-5-3-8-6-8" stroke="' + P.skin2 + '" stroke-width="3" fill="none" stroke-linecap="round"/>'),
+  nose: ic('<path d="M50 14c10 0 15 11 15 25 0 10-3 16-6 19-2 2-4 4-9 4s-7-2-9-4c-3-3-6-9-6-19 0-14 5-25 15-25z" fill="' + P.skin + '"/>' +
+    '<path d="M43 42c0 8 1 12 3 14" stroke="' + P.skin2 + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+    '<ellipse cx="44" cy="56" rx="3.2" ry="2.2" fill="#d99a6c"/><ellipse cx="56" cy="56" rx="3.2" ry="2.2" fill="#d99a6c"/>'),
+  mouth: ic('<path d="M26 50c8-10 40-10 48 0-8 12-40 12-48 0z" fill="' + P.coral + '"/>' +
+    '<path d="M28 50c9-3 35-3 44 0" stroke="#c8433c" stroke-width="2" fill="none"/>'),
+  hand: ic('<rect x="30" y="34" width="40" height="44" rx="12" fill="' + P.skin + '"/>' +
+    '<rect x="30" y="18" width="9" height="26" rx="4.5" fill="' + P.skin + '"/>' +
+    '<rect x="40" y="14" width="9" height="30" rx="4.5" fill="' + P.skin + '"/>' +
+    '<rect x="50" y="16" width="9" height="28" rx="4.5" fill="' + P.skin + '"/>' +
+    '<rect x="60" y="22" width="9" height="22" rx="4.5" fill="' + P.skin + '"/>' +
+    '<rect x="66" y="40" width="9" height="20" rx="4.5" fill="' + P.skin2 + '" transform="rotate(28 70 50)"/>' +
+    '<path d="M36 58h10M36 66h10" stroke="' + P.skin2 + '" stroke-width="2.4" stroke-linecap="round"/>'),
+  arm: ic('<path d="M32 26v22c0 18 11 28 27 28h4" stroke="#f7cba6" stroke-width="18" fill="none" stroke-linecap="round"/>' +
+    '<rect x="22" y="12" width="20" height="22" rx="8" fill="' + P.violet + '"/>' +
+    '<circle cx="63" cy="76" r="9" fill="#f7cba6"/>'),
+  leg: ic('<path d="M42 24v26c0 16 7 24 18 28" stroke="#f7cba6" stroke-width="18" fill="none" stroke-linecap="round"/>' +
+    '<rect x="32" y="12" width="20" height="20" rx="8" fill="' + P.blue + '"/>' +
+    '<ellipse cx="68" cy="84" rx="15" ry="8" fill="' + P.blue + '"/>'),
+  foot: ic(SOLE.replace('cx="48" cy="60"', 'cx="50" cy="58"')),
+  feet: ic('<g transform="translate(-8 4) scale(.82)">' + SOLE + '</g><g transform="translate(28 16) scale(.7)">' + SOLE + '</g>'),
+  tail: ic('<path d="M24 80c0-28 14-46 38-52" stroke="' + P.brown2 + '" stroke-width="10" fill="none" stroke-linecap="round"/>' +
+    '<path d="M58 22c10-4 18 2 20 10-8 6-18 4-20-10z" fill="' + P.brown + '"/>'),
+
+  /* ---- Unit 3: ферма ---- */
+  cow: animalHead("#fffdf7",
+    '<path d="M28 30c-6-6-8-14-4-16 5-2 10 4 12 10zM72 30c6-6 8-14 4-16-5-2-10 4-12 10z" fill="' + P.brown2 + '"/>',
+    '<ellipse cx="50" cy="62" rx="16" ry="12" fill="' + P.pink + '"/>',
+    '<ellipse cx="32" cy="38" rx="8" ry="6" fill="#3b3230" opacity=".9"/><ellipse cx="60" cy="34" rx="6" ry="4" fill="#3b3230" opacity=".9"/>' +
+    '<ellipse cx="50" cy="58" rx="3.4" ry="2.6" fill="#c97b8b"/><ellipse cx="50" cy="66" rx="4" ry="2.4" fill="#c97b8b"/>'),
+  horse: animalHead(P.brown,
+    '<path d="M28 32c-6-9-4-17 2-18 5-1 8 5 9 12zM72 32c6-9 4-17-2-18-5-1-8 5-9 12z" fill="' + P.brown + '"/>',
+    '<ellipse cx="50" cy="66" rx="17" ry="14" fill="#c98b52"/>',
+    '<path d="M35 22c4-7 9-11 15-11s11 4 15 11" fill="none" stroke="#3b3230" stroke-width="5" stroke-linecap="round"/>' +
+    '<path d="M50 20v10" stroke="#3b3230" stroke-width="4" stroke-linecap="round"/>' +
+    '<ellipse cx="44" cy="64" rx="2.6" ry="2" fill="#8a5a2b"/><ellipse cx="56" cy="64" rx="2.6" ry="2" fill="#8a5a2b"/>'),
+  sheep: ic(SH +
+    '<circle cx="30" cy="38" r="12" fill="#f2eee6"/><circle cx="50" cy="26" r="13" fill="#f2eee6"/><circle cx="70" cy="38" r="12" fill="#f2eee6"/>' +
+    '<circle cx="24" cy="54" r="10" fill="#f2eee6"/><circle cx="76" cy="54" r="10" fill="#f2eee6"/>' +
+    '<ellipse cx="50" cy="52" rx="20" ry="19" fill="#5b4a3f"/>' +
+    '<circle cx="42" cy="48" r="3.2" fill="#fff"/><circle cx="58" cy="48" r="3.2" fill="#fff"/>' +
+    '<path d="M44 62c2 2 10 2 12 0" stroke="#f2eee6" stroke-width="2.6" fill="none" stroke-linecap="round"/>'),
+  goat: animalHead("#efe7dc",
+    '<path d="M30 28c-6-8-8-16-3-18 6-2 12 6 14 14zM70 28c6-8 8-16 3-18-6-2-12 6-14 14z" fill="' + P.brown2 + '"/>',
+    '<ellipse cx="50" cy="64" rx="14" ry="11" fill="#f7f2e8"/>',
+    '<path d="M50 74c3 6 3 10 0 12-3-2-3-6 0-12z" fill="#efe7dc"/>' +
+    '<ellipse cx="50" cy="60" rx="3" ry="2.2" fill="#b47a42"/>'),
+  duck: ic(SH +
+    '<ellipse cx="50" cy="48" rx="24" ry="22" fill="' + P.yellow + '"/>' +
+    '<path d="M50 26c4-8 10-10 14-7" stroke="' + P.yellow + '" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="42" cy="44" r="3.4" fill="' + P.ink + '"/><circle cx="58" cy="44" r="3.4" fill="' + P.ink + '"/>' +
+    '<path d="M38 58h24c0 8-6 12-12 12s-12-4-12-12z" fill="' + P.orange + '"/>'),
+  chicken: ic(SH +
+    '<path d="M42 22c-2-8 2-12 8-12s10 4 8 12z" fill="' + P.coral + '"/>' +
+    '<ellipse cx="50" cy="50" rx="24" ry="23" fill="#fffdf7"/>' +
+    '<path d="M28 56c-6 2-8 8-6 12 4 4 10 0 12-4z" fill="#f2eee6"/>' +
+    '<circle cx="43" cy="46" r="3.2" fill="' + P.ink + '"/><circle cx="57" cy="46" r="3.2" fill="' + P.ink + '"/>' +
+    '<path d="M46 58h8l-4 8z" fill="' + P.orange + '"/>'),
+  cat: animalHead(P.grey,
+    '<path d="M26 32l-2-16 16 8zM74 32l2-16-16 8z" fill="' + P.grey + '"/>',
+    '',
+    '<path d="M22 54h14M22 60h14M64 54h14M64 60h14" stroke="#f2eee6" stroke-width="2.2" stroke-linecap="round"/>' +
+    '<path d="M44 60c2 3 10 3 12 0" stroke="' + P.ink + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+    '<path d="M46 56h8l-4 5z" fill="' + P.pink + '"/>'),
+  dog: animalHead(P.brown2,
+    '<ellipse cx="22" cy="46" rx="10" ry="17" fill="#a86a38"/><ellipse cx="78" cy="46" rx="10" ry="17" fill="#a86a38"/>',
+    '<ellipse cx="50" cy="64" rx="15" ry="12" fill="#e0b184"/>',
+    '<ellipse cx="50" cy="60" rx="5" ry="3.6" fill="' + P.ink + '"/>' +
+    '<path d="M50 64v5M44 70c2 2 10 2 12 0" stroke="' + P.ink + '" stroke-width="2.2" fill="none" stroke-linecap="round"/>'),
+  spider: ic('<path d="M32 40L16 28M32 50H14M32 60L16 72M68 40L84 28M68 50H86M68 60L84 72" stroke="' + P.dark + '" stroke-width="4.4" stroke-linecap="round"/>' +
+    '<ellipse cx="50" cy="52" rx="20" ry="22" fill="#4a3b33"/>' +
+    '<circle cx="50" cy="36" r="11" fill="#5b4a3f"/>' +
+    '<circle cx="46" cy="34" r="3" fill="#fff"/><circle cx="54" cy="34" r="3" fill="#fff"/>' +
+    '<circle cx="46" cy="34" r="1.4" fill="' + P.ink + '"/><circle cx="54" cy="34" r="1.4" fill="' + P.ink + '"/>'),
+
+  /* ---- прилагательные ---- */
+  big: ic('<rect x="14" y="16" width="56" height="56" rx="12" fill="' + P.blue + '"/>' +
+    '<rect x="72" y="56" width="16" height="16" rx="4" fill="' + P.grey + '"/>'),
+  small: ic('<rect x="14" y="16" width="56" height="56" rx="12" fill="none" stroke="#d8cbb8" stroke-width="3" stroke-dasharray="7 7"/>' +
+    '<rect x="56" y="44" width="26" height="26" rx="7" fill="' + P.blue + '"/>'),
+  long: ic('<rect x="10" y="42" width="80" height="16" rx="8" fill="' + P.green + '"/>' +
+    '<path d="M16 50l8-6v12zM84 50l-8-6v12z" fill="#3f8a55"/>' +
+    '<path d="M32 50h36" stroke="#a8dcb6" stroke-width="4" stroke-linecap="round"/>'),
+  new: ic('<path d="M50 14l7 21 21 7-21 7-7 21-7-21-21-7 21-7z" fill="' + P.yellow + '"/>' +
+    '<path d="M76 16l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="' + P.orange + '"/>' +
+    '<circle cx="24" cy="24" r="4" fill="' + P.orange + '"/>'),
+  old: ic('<path d="M24 12h52v9H24zM24 79h52v9H24z" fill="' + P.brown + '"/>' +
+    '<path d="M33 21h34v9c0 10-11 15-11 20s11 10 11 20v9H33v-9c0-10 11-15 11-20s-11-10-11-20z" fill="#fffdf7" stroke="#e2d3bb" stroke-width="2"/>' +
+    '<path d="M39 27h22c0 7-9 12-11 16-2-4-11-9-11-16z" fill="' + P.yellow + '"/>' +
+    '<path d="M50 57c2 4 11 9 11 16H39c0-7 9-12 11-16z" fill="' + P.yellow + '"/>'),
+  young: ic('<rect x="20" y="70" width="60" height="14" rx="5" fill="' + P.brown + '"/>' +
+    '<path d="M50 70V40" stroke="#3f8a55" stroke-width="5" stroke-linecap="round"/>' +
+    '<path d="M50 52c-14 0-18-10-18-18 12 0 18 6 18 18z" fill="' + P.green + '"/>' +
+    '<path d="M50 44c12 0 16-9 16-16-11 0-16 5-16 16z" fill="#3f8a55"/>'),
+  nice: mood("#ffd66e", EYES_HAPPY,
+    '<path d="M38 58c4 8 20 8 24 0" stroke="' + P.ink + '" stroke-width="3.6" fill="none" stroke-linecap="round"/>',
+    '<path d="M72 20c4-6 12-2 10 5-1 5-10 12-10 12S62 30 61 25c-2-7 6-11 10-5z" fill="' + P.coral + '"/>'),
+  funny: mood("#ffd66e", EYES_HAPPY,
+    '<path d="M34 56c6 12 26 12 32 0z" fill="' + P.ink + '"/>' +
+    '<path d="M50 66c6 0 8 4 8 8s-4 8-8 8-6-4-6-8 2-8 6-8z" fill="' + P.pink + '"/>'),
+  ugly: ic('<circle cx="50" cy="52" r="32" fill="' + P.green + '"/>' +
+    '<path d="M24 32l-6-16 14 9M62 22l6-13 5 13M78 36l13-7-5 14" fill="#3f8a55"/>' +
+    '<circle cx="40" cy="47" r="5.4" fill="#fff"/><circle cx="62" cy="45" r="3.8" fill="#fff"/>' +
+    '<circle cx="41" cy="48" r="2.4" fill="' + P.ink + '"/><circle cx="62" cy="45" r="1.7" fill="' + P.ink + '"/>' +
+    '<path d="M36 68c4-4 8-2 10 2 2-4 6-6 10-2-2 4-6 6-10 6s-8-2-10-6z" fill="' + P.ink + '"/>' +
+    '<circle cx="25" cy="60" r="3" fill="#3f8a55"/><circle cx="74" cy="62" r="2.4" fill="#3f8a55"/>'),
+  sad: mood("#9ec6e8", EYES_DOTS,
+    '<path d="M38 66c4-6 20-6 24 0" stroke="' + P.ink + '" stroke-width="3.6" fill="none" stroke-linecap="round"/>',
+    '<path d="M66 50c3 5 4 9 2 11-3 2-6-2-5-5 1-2 2-4 3-6z" fill="#4a8bd6"/>'),
+  angry: mood("#ef8b6a",
+    '<path d="M30 38l14 6M70 38l-14 6" stroke="' + P.ink + '" stroke-width="4" stroke-linecap="round"/>' + EYES_DOTS,
+    '<path d="M36 68c5-5 10-5 14 0 4-5 9-5 14 0" stroke="' + P.ink + '" stroke-width="3.6" fill="none" stroke-linecap="round"/>'),
+  beautiful: ic('<g>' + [0, 72, 144, 216, 288].map((a) => '<ellipse cx="50" cy="26" rx="11" ry="17" fill="' + P.pink + '" transform="rotate(' + a + ' 50 50)"/>').join('') +
+    '<circle cx="50" cy="50" r="11" fill="' + P.yellow + '"/></g>'),
+  happy: mood("#ffd66e", EYES_HAPPY,
+    '<path d="M32 52c6 14 30 14 36 0z" fill="' + P.ink + '"/>' +
+    '<circle cx="28" cy="62" r="5" fill="#f7a1b8" opacity=".8"/><circle cx="72" cy="62" r="5" fill="#f7a1b8" opacity=".8"/>')
+};
+
 window.COURSE = {
   title: "Power Up! 1",
   subtitle: "Интерактивное повторение курса",
@@ -538,24 +825,24 @@ window.COURSE = {
         { w: "white", ru: "белый", e: dot('#ffffff', '#d9d2c7') },
         { w: "brown", ru: "коричневый", e: dot('#8d5524') },
         { w: "grey", ru: "серый", e: dot('#9aa0a6') },
-        { w: "one", ru: "один", e: "1️⃣" },
-        { w: "two", ru: "два", e: "2️⃣" },
-        { w: "three", ru: "три", e: "3️⃣" },
-        { w: "four", ru: "четыре", e: "4️⃣" },
-        { w: "five", ru: "пять", e: "5️⃣" },
-        { w: "six", ru: "шесть", e: "6️⃣" },
-        { w: "seven", ru: "семь", e: "7️⃣" },
-        { w: "eight", ru: "восемь", e: "8️⃣" },
-        { w: "nine", ru: "девять", e: "9️⃣" },
-        { w: "ten", ru: "десять", e: "🔟" },
+        { w: "one", ru: "один", e: I.n1 },
+        { w: "two", ru: "два", e: I.n2 },
+        { w: "three", ru: "три", e: I.n3 },
+        { w: "four", ru: "четыре", e: I.n4 },
+        { w: "five", ru: "пять", e: I.n5 },
+        { w: "six", ru: "шесть", e: I.n6 },
+        { w: "seven", ru: "семь", e: I.n7 },
+        { w: "eight", ru: "восемь", e: I.n8 },
+        { w: "nine", ru: "девять", e: I.n9 },
+        { w: "ten", ru: "десять", e: I.n10 },
       ],
       phrases: [
         { en: "Hello! I'm Cameron.", ru: "Привет! Я Кэмерон.", e: "👋" },
         { en: "What's your name?", ru: "Как тебя зовут?", e: "❓" },
         { en: "My name's Jenny.", ru: "Меня зовут Дженни.", e: "🏷️" },
         { en: "How old are you?", ru: "Сколько тебе лет?", e: "🎂" },
-        { en: "I'm seven.", ru: "Мне семь лет.", e: "7️⃣" },
-        { en: "How old is he?", ru: "Сколько ему лет?", e: "👦" },
+        { en: "I'm seven.", ru: "Мне семь лет.", e: I.n7 },
+        { en: "How old is he?", ru: "Сколько ему лет?", e: I.brother },
         { en: "What colour's this?", ru: "Какого это цвета?", e: "🎨" },
         { en: "It's blue.", ru: "Это синий.", e: "🔵" }
       ],
@@ -574,12 +861,12 @@ window.COURSE = {
         title: "Hello, I'm Henrietta!",
         cover: "🐴",
         lines: [
-          { e: "🐴", t: "Hello, I'm Henrietta. What's your name?", ru: "Привет, я Генриетта. Как тебя зовут?" },
-          { e: "🐔", t: "Hi, Henrietta! I'm Cameron.", ru: "Привет, Генриетта! Я Кэмерон." },
-          { e: "🐄", t: "This is Rocky. He's two.", ru: "Это Рокки. Ему два года." },
-          { e: "🐴", t: "How old are you, Cameron?", ru: "Сколько тебе лет, Кэмерон?" },
-          { e: "🐔", t: "I'm three!", ru: "Мне три!" },
-          { e: "🐱", t: "Hello! I'm Gracie. I'm eight.", ru: "Привет! Я Грейси. Мне восемь." }
+          { e: I.horse, t: "Hello, I'm Henrietta. What's your name?", ru: "Привет, я Генриетта. Как тебя зовут?" },
+          { e: I.chicken, t: "Hi, Henrietta! I'm Cameron.", ru: "Привет, Генриетта! Я Кэмерон." },
+          { e: I.cow, t: "This is Rocky. He's two.", ru: "Это Рокки. Ему два года." },
+          { e: I.horse, t: "How old are you, Cameron?", ru: "Сколько тебе лет, Кэмерон?" },
+          { e: I.chicken, t: "I'm three!", ru: "Мне три!" },
+          { e: I.cat, t: "Hello! I'm Gracie. I'm eight.", ru: "Привет! Я Грейси. Мне восемь." }
         ],
         qs: [
           { q: "How old is Cameron?", opts: ["three", "two", "eight"], a: 0 },
@@ -613,37 +900,37 @@ window.COURSE = {
       emoji: "🏫",
       color: "#ef8354",
       vocab: [
-        { w: "pencil", ru: "карандаш", e: "✏️" },
-        { w: "pen", ru: "ручка", e: "🖊️" },
-        { w: "crayon", ru: "восковой мелок", e: "🖍️" },
+        { w: "pencil", ru: "карандаш", e: I.pencil },
+        { w: "pen", ru: "ручка", e: I.pen },
+        { w: "crayon", ru: "восковой мелок", e: I.crayon },
         { w: "rubber", ru: "ластик", e: ic('<g transform="rotate(-14 50 50)"><rect x="20" y="36" width="60" height="28" rx="7" fill="#f7a1b8"/><rect x="20" y="36" width="28" height="28" rx="7" fill="#fff8ec"/><rect x="20" y="36" width="60" height="28" rx="7" fill="none" stroke="#e08aa0" stroke-width="3"/></g>') },
-        { w: "book", ru: "книга", e: "📕" },
-        { w: "bag", ru: "рюкзак", e: "🎒" },
+        { w: "book", ru: "книга", e: I.book },
+        { w: "bag", ru: "рюкзак", e: I.bag },
         { w: "pencil case", ru: "пенал", e: ic('<rect x="12" y="32" width="76" height="36" rx="12" fill="#f0871f"/><path d="M18 50h64" stroke="#fff8ec" stroke-width="6" stroke-linecap="round"/><circle cx="76" cy="50" r="5" fill="#fff8ec"/><circle cx="30" cy="40" r="3" fill="#ffd9a8"/>') },
-        { w: "ruler", ru: "линейка", e: "📏" },
+        { w: "ruler", ru: "линейка", e: I.ruler },
         { w: "desk", ru: "письменный стол", e: ic('<rect x="8" y="36" width="84" height="12" rx="5" fill="#d79a5b"/><rect x="16" y="48" width="10" height="36" rx="4" fill="#b47a42"/><rect x="74" y="48" width="10" height="36" rx="4" fill="#b47a42"/><rect x="32" y="50" width="34" height="16" rx="4" fill="#b47a42"/>') },
-        { w: "chair", ru: "стул", e: "🪑" },
-        { w: "classroom", ru: "класс", e: "🏫" },
-        { w: "teacher", ru: "учитель", e: "🧑‍🏫" },
-        { w: "door", ru: "дверь", e: "🚪" },
-        { w: "window", ru: "окно", e: "🪟" },
+        { w: "chair", ru: "стул", e: I.chair },
+        { w: "classroom", ru: "класс", e: I.classroom },
+        { w: "teacher", ru: "учитель", e: I.teacher },
+        { w: "door", ru: "дверь", e: I.door },
+        { w: "window", ru: "окно", e: I.window },
         { w: "wall", ru: "стена", e: ic('<rect x="8" y="18" width="84" height="64" rx="6" fill="#e9d9c6"/><g fill="#cbb59b"><rect x="13" y="23" width="33" height="15" rx="3"/><rect x="50" y="23" width="37" height="15" rx="3"/><rect x="13" y="42" width="21" height="15" rx="3"/><rect x="38" y="42" width="29" height="15" rx="3"/><rect x="71" y="42" width="16" height="15" rx="3"/><rect x="13" y="61" width="37" height="15" rx="3"/><rect x="54" y="61" width="33" height="15" rx="3"/></g>') },
         { w: "board", ru: "доска", e: ic('<rect x="8" y="16" width="84" height="56" rx="8" fill="#f4f7fa" stroke="#2f9ad6" stroke-width="6"/><path d="M24 34h34" stroke="#cfe0ee" stroke-width="6" stroke-linecap="round"/><path d="M24 48h22" stroke="#cfe0ee" stroke-width="6" stroke-linecap="round"/><rect x="34" y="74" width="32" height="8" rx="4" fill="#cbb59b"/>') },
         { w: "playground", ru: "площадка", e: ic('<path d="M20 84L50 18l30 66" stroke="#8a6b4a" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M50 26v22" stroke="#cbb59b" stroke-width="4"/><path d="M38 48v22" stroke="#cbb59b" stroke-width="4"/><path d="M62 48v22" stroke="#cbb59b" stroke-width="4"/><rect x="32" y="68" width="36" height="9" rx="4" fill="#f0871f"/>') },
         { w: "bookcase", ru: "книжный шкаф", e: ic('<rect x="12" y="12" width="76" height="76" rx="7" fill="#c98b52"/><rect x="18" y="18" width="64" height="27" rx="3" fill="#fff8ec"/><rect x="18" y="52" width="64" height="30" rx="3" fill="#fff8ec"/><g fill="#e8554d"><rect x="24" y="22" width="7" height="19" rx="2"/><rect x="34" y="24" width="6" height="17" rx="2"/></g><g fill="#4a8bd6"><rect x="44" y="21" width="8" height="20" rx="2"/><rect x="56" y="25" width="6" height="16" rx="2"/></g><g fill="#59b06b"><rect x="26" y="57" width="7" height="20" rx="2"/><rect x="38" y="59" width="6" height="18" rx="2"/><rect x="50" y="56" width="8" height="21" rx="2"/></g>') },
-        { w: "paper", ru: "бумага", e: "📄" },
+        { w: "paper", ru: "бумага", e: I.paper },
         { w: "cupboard", ru: "шкаф", e: ic('<rect x="14" y="10" width="72" height="80" rx="9" fill="#d79a5b"/><rect x="20" y="16" width="27" height="68" rx="5" fill="#ecc08d"/><rect x="53" y="16" width="27" height="68" rx="5" fill="#ecc08d"/><circle cx="44" cy="50" r="3.5" fill="#8a5a2b"/><circle cx="56" cy="50" r="3.5" fill="#8a5a2b"/>') },
       ],
       phrases: [
         { en: "Where's the pencil?", ru: "Где карандаш?", e: "🔍" },
-        { en: "It's on the desk.", ru: "Он на столе.", e: "🪑" },
-        { en: "It's under the chair.", ru: "Он под стулом.", e: "🪑" },
-        { en: "It's in the bag.", ru: "Он в рюкзаке.", e: "🎒" },
-        { en: "It's next to the book.", ru: "Он рядом с книгой.", e: "📕" },
+        { en: "It's on the desk.", ru: "Он на столе.", e: I.chair },
+        { en: "It's under the chair.", ru: "Он под стулом.", e: I.chair },
+        { en: "It's in the bag.", ru: "Он в рюкзаке.", e: I.bag },
+        { en: "It's next to the book.", ru: "Он рядом с книгой.", e: I.book },
         { en: "What's this?", ru: "Что это?", e: "❓" },
-        { en: "It's a window.", ru: "Это окно.", e: "🪟" },
+        { en: "It's a window.", ru: "Это окно.", e: I.window },
         { en: "What are these?", ru: "Что это (много)?", e: "❓" },
-        { en: "They're windows.", ru: "Это окна.", e: "🪟" }
+        { en: "They're windows.", ru: "Это окна.", e: I.window }
       ],
       grammar: [
         { q: "___ the pencil? — It's in the bag.", emoji: "🎒", ru: "Где карандаш?", opts: ["Where's", "What's", "Who's"], a: 0 },
@@ -657,17 +944,17 @@ window.COURSE = {
         { q: "These are ___.", emoji: "✏️✏️", ru: "Это карандаши.", opts: ["pencils", "pencil", "a pencil"], a: 0 }
       ],
       phonics: ["p", "b"],
-      phonicsWords: [{ w: "purple", e: "🟣", ru: "фиолетовый" }, { w: "brown", e: "🟤", ru: "коричневый" }],
+      phonicsWords: [{ w: "purple", e: I.colorPurple, ru: "фиолетовый" }, { w: "brown", e: I.colorBrown, ru: "коричневый" }],
       story: {
         title: "I'm the teacher!",
         cover: "🧑‍🏫",
         lines: [
-          { e: "🐱", t: "Look at the bag! Yes, I'm the teacher!", ru: "Посмотри на рюкзак! Да, я учитель!" },
-          { e: "🐱", t: "Now this is my classroom. Rocky, where's the pencil?", ru: "А теперь это мой класс. Рокки, где карандаш?" },
-          { e: "🐴", t: "It's under the desk, teacher.", ru: "Он под столом, учитель." },
-          { e: "🐔", t: "Where's the crayon? It isn't on the desk. It's next to the desk!", ru: "Где мелок? Его нет на столе. Он рядом со столом!" },
-          { e: "🐱", t: "Where's my bag, Jim?", ru: "Где мой рюкзак, Джим?" },
-          { e: "👦", t: "Oops! It's in the barn!", ru: "Ой! Он в сарае!" }
+          { e: I.cat, t: "Look at the bag! Yes, I'm the teacher!", ru: "Посмотри на рюкзак! Да, я учитель!" },
+          { e: I.cat, t: "Now this is my classroom. Rocky, where's the pencil?", ru: "А теперь это мой класс. Рокки, где карандаш?" },
+          { e: I.horse, t: "It's under the desk, teacher.", ru: "Он под столом, учитель." },
+          { e: I.chicken, t: "Where's the crayon? It isn't on the desk. It's next to the desk!", ru: "Где мелок? Его нет на столе. Он рядом со столом!" },
+          { e: I.cat, t: "Where's my bag, Jim?", ru: "Где мой рюкзак, Джим?" },
+          { e: I.brother, t: "Oops! It's in the barn!", ru: "Ой! Он в сарае!" }
         ],
         qs: [
           { q: "Where's the pencil?", opts: ["under the desk", "on the desk", "in the bag"], a: 0 },
@@ -687,10 +974,10 @@ window.COURSE = {
         ],
         items: [
           { w: "help", e: "🤝", b: 0 },
-          { w: "listen", e: "👂", b: 0 },
+          { w: "listen", e: I.ears, b: 0 },
           { w: "share", e: "🎁", b: 0 },
           { w: "work together", e: "👫", b: 0 },
-          { w: "shout", e: "😠", b: 1 },
+          { w: "shout", e: I.angry, b: 1 },
           { w: "push", e: "💥", b: 1 }
         ],
         bonus: [
@@ -709,39 +996,39 @@ window.COURSE = {
       emoji: "👨‍👩‍👧‍👦",
       color: "#4a8bd6",
       vocab: [
-        { w: "family", ru: "семья", e: "👨‍👩‍👧‍👦" },
-        { w: "mum", ru: "мама", e: "👩" },
-        { w: "dad", ru: "папа", e: "👨" },
-        { w: "sister", ru: "сестра", e: "👧" },
-        { w: "brother", ru: "брат", e: "👦" },
-        { w: "grandma", ru: "бабушка", e: "👵" },
-        { w: "grandpa", ru: "дедушка", e: "👴" },
-        { w: "baby", ru: "малыш", e: "👶" },
+        { w: "family", ru: "семья", e: I.family },
+        { w: "mum", ru: "мама", e: I.mum },
+        { w: "dad", ru: "папа", e: I.dad },
+        { w: "sister", ru: "сестра", e: I.sister },
+        { w: "brother", ru: "брат", e: I.brother },
+        { w: "grandma", ru: "бабушка", e: I.grandma },
+        { w: "grandpa", ru: "дедушка", e: I.grandpa },
+        { w: "baby", ru: "малыш", e: I.baby },
         { w: "body", ru: "тело", e: ic('<circle cx="50" cy="20" r="12" fill="#f2b48c"/><path d="M50 32v28" stroke="#7a4fd0" stroke-width="11" stroke-linecap="round"/><path d="M50 40L26 56" stroke="#7a4fd0" stroke-width="8" stroke-linecap="round"/><path d="M50 40l24 16" stroke="#7a4fd0" stroke-width="8" stroke-linecap="round"/><path d="M50 60L36 88" stroke="#7a4fd0" stroke-width="8" stroke-linecap="round"/><path d="M50 60l14 28" stroke="#7a4fd0" stroke-width="8" stroke-linecap="round"/>') },
         { w: "head", ru: "голова", e: ic('<circle cx="50" cy="54" r="30" fill="#f2b48c"/><path d="M20 46a30 30 0 0 1 60 0z" fill="#6b4a2f"/><circle cx="20" cy="58" r="6" fill="#e0a07a"/><circle cx="41" cy="54" r="3.5" fill="#33302e"/><circle cx="59" cy="54" r="3.5" fill="#33302e"/><path d="M43 68q7 6 14 0" stroke="#33302e" stroke-width="3.5" fill="none" stroke-linecap="round"/>') },
         { w: "face", ru: "лицо", e: ic('<ellipse cx="50" cy="50" rx="31" ry="35" fill="#f7c9a3"/><circle cx="39" cy="42" r="5" fill="#33302e"/><circle cx="61" cy="42" r="5" fill="#33302e"/><path d="M38 62q12 12 24 0" stroke="#33302e" stroke-width="4.5" fill="none" stroke-linecap="round"/><circle cx="33" cy="56" r="4" fill="#f0a98a" opacity=".8"/><circle cx="67" cy="56" r="4" fill="#f0a98a" opacity=".8"/>') },
-        { w: "hair", ru: "волосы", e: "💇" },
-        { w: "eyes", ru: "глаза", e: "👀" },
-        { w: "ears", ru: "уши", e: "👂" },
-        { w: "nose", ru: "нос", e: "👃" },
-        { w: "mouth", ru: "рот", e: "👄" },
-        { w: "hand", ru: "рука (кисть)", e: "✋" },
+        { w: "hair", ru: "волосы", e: I.hair },
+        { w: "eyes", ru: "глаза", e: I.eyes },
+        { w: "ears", ru: "уши", e: I.ears },
+        { w: "nose", ru: "нос", e: I.nose },
+        { w: "mouth", ru: "рот", e: I.mouth },
+        { w: "hand", ru: "рука (кисть)", e: I.hand },
         { w: "arm", ru: "рука (от плеча)", e: ic('<path d="M32 14v42q0 20 22 20h12" stroke="#f2b48c" stroke-width="19" fill="none" stroke-linecap="round"/><circle cx="68" cy="76" r="10" fill="#f2b48c"/>') },
         { w: "leg", ru: "нога", e: ic('<path d="M42 12v40q0 20 14 30" stroke="#f2b48c" stroke-width="19" fill="none" stroke-linecap="round"/><ellipse cx="62" cy="88" rx="15" ry="8" fill="#4a8bd6"/>') },
-        { w: "foot", ru: "ступня", e: "🦶" },
-        { w: "feet", ru: "ступни", e: "👣" },
+        { w: "foot", ru: "ступня", e: I.foot },
+        { w: "feet", ru: "ступни", e: I.feet },
         { w: "tail", ru: "хвост", e: ic('<path d="M20 86q2-42 30-48 20-5 22-20" stroke="#e0922f" stroke-width="13" fill="none" stroke-linecap="round"/><circle cx="74" cy="15" r="9" fill="#f7b731"/>') },
       ],
       phrases: [
-        { en: "Who's she? — She's Jenny.", ru: "Кто она? — Это Дженни.", e: "👧" },
-        { en: "Who's he? — He's Jim.", ru: "Кто он? — Это Джим.", e: "👦" },
-        { en: "She's my sister.", ru: "Она моя сестра.", e: "👧" },
-        { en: "He's my brother.", ru: "Он мой брат.", e: "👦" },
-        { en: "I've got brown hair.", ru: "У меня каштановые волосы.", e: "💇" },
-        { en: "She's got blue eyes.", ru: "У неё голубые глаза.", e: "👀" },
+        { en: "Who's she? — She's Jenny.", ru: "Кто она? — Это Дженни.", e: I.sister },
+        { en: "Who's he? — He's Jim.", ru: "Кто он? — Это Джим.", e: I.brother },
+        { en: "She's my sister.", ru: "Она моя сестра.", e: I.sister },
+        { en: "He's my brother.", ru: "Он мой брат.", e: I.brother },
+        { en: "I've got brown hair.", ru: "У меня каштановые волосы.", e: I.hair },
+        { en: "She's got blue eyes.", ru: "У неё голубые глаза.", e: I.eyes },
         { en: "Have you got a brother?", ru: "У тебя есть брат?", e: "❓" },
         { en: "I haven't got a sister.", ru: "У меня нет сестры.", e: "🚫" },
-        { en: "They've got black hair.", ru: "У них чёрные волосы.", e: "💇" }
+        { en: "They've got black hair.", ru: "У них чёрные волосы.", e: I.hair }
       ],
       grammar: [
         { q: "This is my mum. ___ is a teacher.", emoji: "👩", ru: "Это моя мама. Она учитель.", opts: ["She", "He", "It"], a: 0 },
@@ -755,17 +1042,17 @@ window.COURSE = {
         { q: "I ___ got red hair.", emoji: "👩‍🦰", ru: "У меня нет рыжих волос.", opts: ["haven't", "hasn't", "aren't"], a: 0 }
       ],
       phonics: ["t", "f", "s"],
-      phonicsWords: [{ w: "family", e: "👨‍👩‍👧‍👦", ru: "семья" }, { w: "father", e: "👨", ru: "отец" }],
+      phonicsWords: [{ w: "family", e: I.family, ru: "семья" }, { w: "father", e: I.father, ru: "отец" }],
       story: {
         title: "Is she my sister?",
         cover: "🐴",
         lines: [
-          { e: "🐴", t: "Mum, are these animals my family?", ru: "Мама, эти животные — моя семья?" },
-          { e: "🐄", t: "No, Rocky. They aren't your family.", ru: "Нет, Рокки. Они не твоя семья." },
-          { e: "🐴", t: "Is Shelly my sister?", ru: "Шелли — моя сестра?" },
-          { e: "🐄", t: "No, she isn't your sister. She's your friend.", ru: "Нет, она не твоя сестра. Она твой друг." },
-          { e: "🐴", t: "I don't understand! Who's my brother? Who's my sister?", ru: "Я не понимаю! Кто мой брат? Кто моя сестра?" },
-          { e: "🐴", t: "Look! A girl! She's my sister! And a boy! He's my brother!", ru: "Смотри! Девочка! Она моя сестра! И мальчик! Он мой брат!" }
+          { e: I.horse, t: "Mum, are these animals my family?", ru: "Мама, эти животные — моя семья?" },
+          { e: I.cow, t: "No, Rocky. They aren't your family.", ru: "Нет, Рокки. Они не твоя семья." },
+          { e: I.horse, t: "Is Shelly my sister?", ru: "Шелли — моя сестра?" },
+          { e: I.cow, t: "No, she isn't your sister. She's your friend.", ru: "Нет, она не твоя сестра. Она твой друг." },
+          { e: I.horse, t: "I don't understand! Who's my brother? Who's my sister?", ru: "Я не понимаю! Кто мой брат? Кто моя сестра?" },
+          { e: I.horse, t: "Look! A girl! She's my sister! And a boy! He's my brother!", ru: "Смотри! Девочка! Она моя сестра! И мальчик! Он мой брат!" }
         ],
         qs: [
           { q: "Are the animals Rocky's family?", opts: ["No, they aren't", "Yes, they are", "Yes, they're sisters"], a: 0 },
@@ -798,41 +1085,41 @@ window.COURSE = {
       emoji: "🐄",
       color: "#59b06b",
       vocab: [
-        { w: "cow", ru: "корова", e: "🐄" },
+        { w: "cow", ru: "корова", e: I.cow },
         { w: "donkey", ru: "осёл", e: ic('<path d="M32 30L26 6" stroke="#9aa0a6" stroke-width="8" stroke-linecap="round"/><path d="M68 30L74 6" stroke="#9aa0a6" stroke-width="8" stroke-linecap="round"/><ellipse cx="50" cy="54" rx="25" ry="29" fill="#b9bec4"/><ellipse cx="50" cy="70" rx="15" ry="13" fill="#d8dbdf"/><circle cx="40" cy="46" r="4.5" fill="#33302e"/><circle cx="60" cy="46" r="4.5" fill="#33302e"/><circle cx="44" cy="70" r="3" fill="#8c9196"/><circle cx="56" cy="70" r="3" fill="#8c9196"/>') },
-        { w: "horse", ru: "лошадь", e: "🐴" },
-        { w: "sheep", ru: "овца", e: "🐑" },
-        { w: "goat", ru: "коза", e: "🐐" },
-        { w: "duck", ru: "утка", e: "🦆" },
-        { w: "chicken", ru: "курица", e: "🐔" },
-        { w: "cat", ru: "кот", e: "🐱" },
-        { w: "dog", ru: "собака", e: "🐕" },
-        { w: "spider", ru: "паук", e: "🕷️" },
-        { w: "big", ru: "большой", e: "🐘", p: false },
-        { w: "small", ru: "маленький", e: "🐜", p: false },
-        { w: "long", ru: "длинный", e: "📏", p: false },
-        { w: "new", ru: "новый", e: "✨", p: false },
-        { w: "nice", ru: "милый", e: "🤗", p: false },
-        { w: "old", ru: "старый", e: "👴", p: false },
-        { w: "young", ru: "молодой", e: "🍼", p: false },
-        { w: "funny", ru: "смешной", e: "😂", p: false },
-        { w: "ugly", ru: "некрасивый", e: "🤢", p: false },
-        { w: "sad", ru: "грустный", e: "😢", p: false },
-        { w: "angry", ru: "сердитый", e: "😠", p: false },
-        { w: "beautiful", ru: "красивый", e: "🌺", p: false },
-        { w: "happy", ru: "счастливый", e: "😊", p: false },
+        { w: "horse", ru: "лошадь", e: I.horse },
+        { w: "sheep", ru: "овца", e: I.sheep },
+        { w: "goat", ru: "коза", e: I.goat },
+        { w: "duck", ru: "утка", e: I.duck },
+        { w: "chicken", ru: "курица", e: I.chicken },
+        { w: "cat", ru: "кот", e: I.cat },
+        { w: "dog", ru: "собака", e: I.dog },
+        { w: "spider", ru: "паук", e: I.spider },
+        { w: "big", ru: "большой", e: I.big, p: false },
+        { w: "small", ru: "маленький", e: I.small, p: false },
+        { w: "long", ru: "длинный", e: I.long, p: false },
+        { w: "new", ru: "новый", e: I.new, p: false },
+        { w: "nice", ru: "милый", e: I.nice, p: false },
+        { w: "old", ru: "старый", e: I.old, p: false },
+        { w: "young", ru: "молодой", e: I.young, p: false },
+        { w: "funny", ru: "смешной", e: I.funny, p: false },
+        { w: "ugly", ru: "некрасивый", e: I.ugly, p: false },
+        { w: "sad", ru: "грустный", e: I.sad, p: false },
+        { w: "angry", ru: "сердитый", e: I.angry, p: false },
+        { w: "beautiful", ru: "красивый", e: I.beautiful, p: false },
+        { w: "happy", ru: "счастливый", e: I.happy, p: false },
       ],
       phrases: [
-        { en: "He's a small spider.", ru: "Он маленький паук.", e: "🕷️" },
-        { en: "Horses are big.", ru: "Лошади большие.", e: "🐴" },
+        { en: "He's a small spider.", ru: "Он маленький паук.", e: I.spider },
+        { en: "Horses are big.", ru: "Лошади большие.", e: I.horse },
         { en: "It isn't a big spider.", ru: "Это не большой паук.", e: "🚫" },
         { en: "They aren't old chickens.", ru: "Это не старые курицы.", e: "🚫" },
-        { en: "They're young.", ru: "Они молодые.", e: "🍼" },
-        { en: "It's got long ears.", ru: "У него длинные уши.", e: "🐴" },
+        { en: "They're young.", ru: "Они молодые.", e: I.young },
+        { en: "It's got long ears.", ru: "У него длинные уши.", e: I.horse },
         { en: "Has it got a long face?", ru: "У него длинная морда?", e: "❓" },
         { en: "Yes, it has.", ru: "Да.", e: "✅" },
         { en: "No, it hasn't.", ru: "Нет.", e: "❌" },
-        { en: "It hasn't got small feet.", ru: "У него не маленькие ноги.", e: "🦶" }
+        { en: "It hasn't got small feet.", ru: "У него не маленькие ноги.", e: I.foot }
       ],
       grammar: [
         { q: "He ___ a nice cat.", emoji: "🐱", ru: "Он милый кот.", opts: ["'s", "'re", "'m"], a: 0 },
@@ -845,17 +1132,17 @@ window.COURSE = {
         { q: "The horses ___ big.", emoji: "🐴🐴", ru: "Лошади большие.", opts: ["are", "is", "am"], a: 0 }
       ],
       phonics: ["c", "k", "d"],
-      phonicsWords: [{ w: "cat", e: "🐱", ru: "кот" }, { w: "duck", e: "🦆", ru: "утка" }],
+      phonicsWords: [{ w: "cat", e: I.cat, ru: "кот" }, { w: "duck", e: I.duck, ru: "утка" }],
       story: {
         title: "Look at me!",
         cover: "🕷️",
         lines: [
-          { e: "🕷️", t: "Look at my new friend, Harry. He's a spider. He's small!", ru: "Смотри на моего нового друга, Гарри. Он паук. Он маленький!" },
-          { e: "🐴", t: "Harry, you're big!", ru: "Гарри, ты большой!" },
-          { e: "🐴", t: "But I'm a horse. Horses are big. And I've got a long tail.", ru: "Но я лошадь. Лошади большие. И у меня длинный хвост." },
-          { e: "🐱", t: "Look at my brother and sister. They're young.", ru: "Смотри на моего брата и сестру. Они молодые." },
-          { e: "🐄", t: "Gracie isn't young. She's old.", ru: "Грейси не молодая. Она старая." },
-          { e: "🐱", t: "What? Old? I'm not old! You aren't young, Gracie!", ru: "Что? Старая? Я не старая! Ты не молодая, Грейси!" }
+          { e: I.spider, t: "Look at my new friend, Harry. He's a spider. He's small!", ru: "Смотри на моего нового друга, Гарри. Он паук. Он маленький!" },
+          { e: I.horse, t: "Harry, you're big!", ru: "Гарри, ты большой!" },
+          { e: I.horse, t: "But I'm a horse. Horses are big. And I've got a long tail.", ru: "Но я лошадь. Лошади большие. И у меня длинный хвост." },
+          { e: I.cat, t: "Look at my brother and sister. They're young.", ru: "Смотри на моего брата и сестру. Они молодые." },
+          { e: I.cow, t: "Gracie isn't young. She's old.", ru: "Грейси не молодая. Она старая." },
+          { e: I.cat, t: "What? Old? I'm not old! You aren't young, Gracie!", ru: "Что? Старая? Я не старая! Ты не молодая, Грейси!" }
         ],
         qs: [
           { q: "Who is Harry?", opts: ["a small spider", "a big horse", "a cow"], a: 0 },
