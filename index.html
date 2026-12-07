@@ -6,6 +6,11 @@
 <title>Power Up! — курсы</title>
 <meta name="theme-color" content="#fff8ec">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Power Up!">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
 :root{
   --bg:#fff8ec; --card:#fff; --ink:#33302e; --ink-soft:#6c6560; --line:#eee3d2;
@@ -62,6 +67,10 @@ body{
 .card .c-go:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.13)}
 .card .c-done{position:absolute;top:16px;right:16px;font-size:22px}
 
+.install-btn{display:block;margin:0 0 12px;border:none;border-radius:14px;cursor:pointer;
+  background:#f7b731;color:#fff;font:800 15px/1 var(--font);padding:14px 18px;
+  box-shadow:0 4px 0 rgba(0,0,0,.13)}
+.install-btn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.13)}
 .hint-box{margin-top:22px;background:#fff;border:1px dashed #e3d6c2;border-radius:18px;padding:14px 16px;
   font-size:13.5px;color:var(--ink-soft);line-height:1.6}
 .footer-note{margin-top:26px;text-align:center;font-size:12px;color:#a89a86;line-height:1.7}
@@ -102,6 +111,7 @@ body{
     <div class="cards" id="cards"></div>
 
     <div class="hint-box">
+      <button class="install-btn" id="installBtn" hidden>📲 Установить на телефон</button>
       Оба курса открываются внутри этой страницы: задания, картинки и озвучка встроены в файл.
       Если страница открыта по ссылке, интернет нужен только чтобы её загрузить —
       сохранённая копия (⋮ → «Сохранить страницу как…») работает и без сети.
@@ -225,6 +235,35 @@ document.addEventListener("visibilitychange", function () {
 });
 
 render();
+
+/* -------------------------------------------------------------- PWA */
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* тихо: офлайн просто не включится */ });
+  });
+}
+
+var installEvent = null;
+var installBtn = document.getElementById("installBtn");
+window.addEventListener("beforeinstallprompt", function (e) {
+  e.preventDefault();
+  installEvent = e;
+  installBtn.hidden = false;
+});
+if (installBtn) {
+  installBtn.addEventListener("click", function () {
+    if (!installEvent) { installBtn.hidden = true; return; }
+    installEvent.prompt();
+    installEvent.userChoice.then(function () {
+      installEvent = null;
+      installBtn.hidden = true;
+    });
+  });
+}
+window.addEventListener("appinstalled", function () {
+  installEvent = null;
+  if (installBtn) installBtn.hidden = true;
+});
 </script>
 </body>
 </html>
