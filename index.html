@@ -166,6 +166,13 @@ function readStars(key) {
   } catch (e) { return { stars: 0, name: "", last: "" }; }
 }
 
+/* «u5/grammar» → «/#/a/u5/grammar» (маршрут курса) */
+function lastHash(last) {
+  var p = String(last || "").split("/");
+  if (p.length !== 2 || !p[0] || !p[1]) return "";
+  return "/a/" + p[0] + "/" + p[1];
+}
+
 /* «u5/grammar» → «юнит 5», «hello/words» → «Hello» */
 function lastLabel(last) {
   var u = String(last || "").split("/")[0];
@@ -187,7 +194,8 @@ function render() {
     var items = (c.points || []).map(function (t) { return "<li>" + t + "</li>"; }).join("");
     var who = p.name ? " · " + p.name : "";
     var where = lastLabel(p.last);
-    var goLabel = where ? "Продолжить · " + where : "Открыть курс →";
+    var goHash = lastHash(p.last);
+    var goLabel = where && goHash ? "Продолжить · " + where : "Открыть курс →";
     return '<button class="card" data-id="' + c.id + '" style="--tint:' + c.color + '">' +
       '<span class="c-done">' + done + '</span>' +
       '<div class="c-emoji">' + c.emoji + '</div>' +
@@ -196,7 +204,7 @@ function render() {
       '<ul>' + items + '</ul>' +
       '<div class="c-bar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="c-lbl"><span>Пройдено на ' + pct + '%</span><span>' + stars + ' / ' + max + ' ⭐</span></div>' +
-      '<span class="c-go" data-last="' + (p.last || "") + '">' + goLabel + '</span>' +
+      '<span class="c-go" data-last="' + goHash + '">' + goLabel + '</span>' +
     '</button>';
   }).join("");
   document.getElementById("cards").innerHTML = html;
@@ -232,7 +240,7 @@ function openCourse(id, hash) {
   var blob = new Blob([RAW[id]], { type: "text/html;charset=utf-8" });
   curUrl = URL.createObjectURL(blob);
   frame.onload = function () { loading.style.display = "none"; frame.style.visibility = "visible"; };
-  frame.src = curUrl + (hash ? "#" + hash : "");
+  frame.src = curUrl + (hash ? "#" + hash : "");  /* hash = «/a/u2/grammar» */
   stage.classList.add("on");
   document.body.style.overflow = "hidden";
   if (history.pushState) { try { history.pushState({ stage: 1 }, ""); } catch (e) {} }
