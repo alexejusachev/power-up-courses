@@ -366,6 +366,62 @@ body {
   .cert { border-color: #b06d00; }
 }
 
+/* ============================================================
+   ПЕРЕХОДЫ, КОНФЕТТИ, SAFE-AREA, ТАП-ЗОНЫ
+   ============================================================ */
+@keyframes screenIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+#app .wrap { animation: screenIn .22s ease-out both; }
+
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden; }
+.confetti i {
+  position: absolute; top: -16px; left: 0; display: block; border-radius: 2px; opacity: .95;
+  animation: confFall var(--t, 1.6s) linear forwards;
+}
+@keyframes confFall { to { transform: translateY(105vh) rotate(520deg); opacity: .9; } }
+
+/* «назад» и «вперёд» в браузере должны быть видны на телефоне */
+:focus-visible { outline: 3px solid #7a4fd0; outline-offset: 2px; border-radius: 10px; }
+
+/* вырез и домашняя полоса на iPhone */
+.topbar-in { padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-left: calc(18px + env(safe-area-inset-left, 0px)); padding-right: calc(18px + env(safe-area-inset-right, 0px)); }
+.wrap { padding-left: calc(18px + env(safe-area-inset-left, 0px)); padding-right: calc(18px + env(safe-area-inset-right, 0px)); padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+
+/* пальцем удобнее: минимальные размеры интерактивных элементов */
+.opt { min-height: 54px; font-size: 17px; }
+.icon-btn { min-width: 44px; min-height: 44px; }
+.chip { min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
+.btn { min-height: 46px; }
+.umap-node { min-height: 62px; }
+
+@media (max-width: 430px) {
+  .opt { font-size: 16.5px; }
+  .opts { gap: 10px; }
+  .q-text { font-size: 20px; }
+  .mem-grid { grid-template-columns: repeat(3, 1fr) !important; }
+  .hero h1 { font-size: 30px; }
+
+  /* на телефоне — две плитки в ряд, иначе список юнитов бесконечно длинный */
+  .grid { grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .grid.small { grid-template-columns: 1fr 1fr; }
+  .tile { padding: 14px; border-radius: 18px; }
+  .tile h3 { font-size: 15.5px; }
+  .tile .t-emoji { font-size: 27px; }
+  .tile .t-ru { font-size: 11.5px; }
+  .tile .t-stars { top: 9px; right: 9px; font-size: 11px; }
+  .tile .badge-num { min-width: 28px; height: 28px; font-size: 13px; padding: 0 6px; }
+
+  /* подпись бренда и заголовок «Продолжить» не должны ломать строку */
+  .brand small { display: none; }
+  .brand { font-size: 16px; }
+  .resume { padding: 13px 14px; gap: 11px; }
+  .resume-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 16px; }
+  .resume-emoji { font-size: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .wrap, .confetti i, .flash, .tile, .act { animation: none !important; transition: none !important; }
+  .opt:hover, .tile:hover { transform: none !important; }
+}
 
 </style>
 </head>
@@ -1362,6 +1418,8 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
   const sfxOk  = () => { tone(760, 0.12, "sine", 0.14); tone(1140, 0.16, "sine", 0.10, 0.09); };
   const sfxNo  = () => { tone(190, 0.18, "triangle", 0.10); tone(150, 0.20, "triangle", 0.08, 0.10); };
   const sfxWin = () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.20, "triangle", 0.11, i * 0.11));
+  const sfxStreak = () => { tone(880, 0.10, "sine", 0.10); tone(1180, 0.12, "sine", 0.09, 0.08); };
+  const sfxFinish = () => [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.26, "triangle", 0.12, i * 0.10));
 
   /* ---------------------------------------------------------- speech */
   let VOICES = [];
@@ -1439,17 +1497,46 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     } catch (e) {}
   }
 
+  /* ---------------------------------------------------------- конфетти */
+  let confettiBox = null;
+  function confetti(count) {
+    if (prefersReduced()) return;
+    const n = count || 34;
+    if (confettiBox) confettiBox.remove();
+    const box = document.createElement("div");
+    box.className = "confetti";
+    const colors = ["#f7b731", "#ef8354", "#59b06b", "#4a8bd6", "#b07bd4", "#e8748f"];
+    let html = "";
+    for (let i = 0; i < n; i++) {
+      const left = Math.round(Math.random() * 100);
+      const delay = (Math.random() * 0.35).toFixed(2);
+      const dur = (1.1 + Math.random() * 0.9).toFixed(2);
+      const c = colors[i % colors.length];
+      const w = 6 + Math.round(Math.random() * 6);
+      const h = 10 + Math.round(Math.random() * 8);
+      html += `<i style="left:${left}%;background:${c};width:${w}px;height:${h}px;--t:${dur}s;animation-delay:${delay}s"></i>`;
+    }
+    box.innerHTML = html;
+    document.body.appendChild(box);
+    confettiBox = box;
+    setTimeout(() => { if (box.parentNode) box.remove(); if (confettiBox === box) confettiBox = null; }, 2400);
+  }
+
+  function prefersReduced() {
+    try { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; }
+  }
+
   /* ---------------------------------------------------------- shared bits */
   function topbar(opts) {
     const back = opts && opts.back != null
-      ? `<button class="icon-btn" data-nav="${opts.back}" title="Назад">←</button>`
+      ? `<button class="icon-btn" data-nav="${opts.back}" title="Назад" aria-label="Назад">←</button>`
       : `<span style="width:42px"></span>`;
     return `<div class="topbar"><div class="topbar-in">
       ${back}
       <div class="brand" data-nav="#/"><span class="star">⭐</span><span>${esc(C.title)}<small>${esc(C.subtitle)}</small></span></div>
       <div class="grow"></div>
       <div class="stars-pill">⭐ ${totalStars()}</div>
-      <button class="icon-btn" id="btn-name" title="Имя и прогресс">👤</button>
+      <button class="icon-btn" id="btn-name" title="Имя и прогресс" aria-label="Имя и прогресс">👤</button>
     </div></div>`;
   }
 
@@ -1509,7 +1596,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
       <div class="hero">
         <div>
           <h1>${esc(C.title)}</h1>
-          <p>${hello} Это твой курс-повторение по Power Up 1: 9 юнитов, истории, тесты и сертификат.<br>Выбирай раздел и собирай звёзды ⭐</p>
+          <p>${hello} Это твой курс-повторение по ${esc(C.title)}: ${UNITS.length - 1} юнитов, истории, тесты и сертификат.<br>Выбирай раздел и собирай звёзды ⭐</p>
         </div>
         <div class="progress-box">
           <div class="progress-bar"><i style="width:${pct}%"></i></div>
@@ -1691,9 +1778,23 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     return n === 3 ? "Великолепно! Всё правильно!" : n === 2 ? "Хорошо! Почти без ошибок." : "Готово! Повтори ещё раз — станет легче.";
   }
 
+  function unitCompleteByKey(key) {
+    const uid = String(key || "").split("/")[0];
+    const u = unitById(uid);
+    if (!u) return false;
+    return unitStars(u) >= ACTS.length * 3;
+  }
+
   function drawResult(key, stars, backHash, nextHash) {
     setStars(key, stars);
+    const unitDone = unitCompleteByKey(key);
     if (stars === 3) sfxWin(); else sfxOk();
+    if (stars >= 3) confetti(46);
+    else if (stars === 2) confetti(18);
+    if (unitDone) {
+      setTimeout(sfxFinish, 420);
+      setTimeout(() => confetti(70), 380);
+    }
     root.innerHTML = `
     ${topbar({ back: backHash })}
     <div class="wrap screen">
@@ -1701,7 +1802,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
         <div class="r-emoji">${stars === 3 ? "🎉" : stars === 2 ? "👍" : "💪"}</div>
         <h2>${stars === 3 ? "Отлично!" : stars === 2 ? "Хорошая работа!" : "Молодец, что попробовал!"}</h2>
         <div class="r-stars">${starRow(stars)}</div>
-        <div class="r-msg">${msgFor(stars)}<br><small>Звёзд в копилке: ${totalStars()} из ${MAX_STARS}</small></div>
+        <div class="r-msg">${msgFor(stars)}${unitCompleteByKey(key) ? "<br><b>Раздел пройден целиком! 🏅</b>" : ""}<br><small>Звёзд в копилке: ${totalStars()} из ${MAX_STARS}</small></div>
         <div class="row">
           <button class="btn ghost" data-nav="${backHash}">К заданиям</button>
           ${nextHash ? `<button class="btn primary" data-nav="${nextHash}">Дальше →</button>` : `<button class="btn primary" data-nav="#/">На главную</button>`}
@@ -1743,7 +1844,15 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
       else renderChoose(card, it);
     }
 
-    function afterCorrect() {
+    let streak = 0;
+
+    function afterCorrect(clean) {
+      if (clean) {
+        streak++;
+        if (streak > 0 && streak % 3 === 0) setTimeout(sfxStreak, 180);
+      } else {
+        streak = 0;
+      }
       setTimeout(() => { idx++; renderCard(); }, 950);
     }
     function wrongAnswer(it) {
@@ -1803,7 +1912,7 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
             setFeedback(true, "Правильно! ✅");
             sfxOk();
             speak(it.say || it.answerWord || it.speak || o.label);
-            afterCorrect();
+            afterCorrect(tries === 0 && !it._bad);
           } else {
             b.classList.add("wrong");
             b.disabled = true;
@@ -1871,6 +1980,8 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
             const f = card.querySelector("#fb");
             f.className = "feedback ok"; f.textContent = "Правильно! ✅";
             sfxOk(); speak(it.speakText || it.answer.join(" "), 0.72);
+            if (!it._bad) streak++; else streak = 0;
+            if (streak > 0 && streak % 3 === 0) setTimeout(sfxStreak, 220);
             setTimeout(() => { idx++; renderCard(); }, 1400);
           } else {
             tries++;
@@ -1919,6 +2030,8 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
             b.classList.add("correct");
             setFeedback(true, "Верно! ✅");
             sfxOk(); speak(it.word);
+            if (!it._bad) streak++; else streak = 0;
+            if (streak > 0 && streak % 3 === 0) setTimeout(sfxStreak, 200);
             setTimeout(() => { idx++; renderCard(); }, 800);
           } else {
             b.classList.add("wrong"); b.disabled = true;
@@ -2396,10 +2509,23 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
   }
 
   window.addEventListener("hashchange", render);
+
+  /* «назад» на Android/в браузере: курс ходит по хешам, поэтому шаг назад возвращает
+     на предыдущий экран, а не закрывает страницу. Ставим опорную запись истории,
+     чтобы первый «назад» тоже оставался внутри курса. */
+  try {
+    if (!history.state || !history.state.pu) history.replaceState({ pu: 1 }, "", location.href);
+  } catch (e) {}
+
   render();
 
   /* keyboard: 1-4 выбирают вариант */
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const bg = root.querySelector(".modal-bg");
+      if (bg) bg.remove();
+      return;
+    }
     if (e.key >= "1" && e.key <= "4") {
       const b = root.querySelectorAll(".opt")[+e.key - 1];
       if (b && !b.disabled) b.click();
