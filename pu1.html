@@ -129,6 +129,17 @@ body {
 .tile .t-stars { position: absolute; top: 14px; right: 14px; font-size: 13px; letter-spacing: 1px; }
 .tile.done { outline: 3px solid #ffe1a1; outline-offset: -3px; }
 
+/* ---------- «Продолжить» на главной ---------- */
+.resume{display:flex;align-items:center;gap:14px;width:100%;margin:18px 0 4px;padding:16px 18px;
+  border:1px solid #f6e3c0;border-radius:22px;cursor:pointer;text-align:left;font-family:var(--font);
+  background:linear-gradient(135deg,#fff3d6,#ffe7c2);box-shadow:var(--shadow, 0 6px 18px rgba(90,62,20,.1))}
+.resume:active{transform:translateY(2px)}
+.resume-emoji{font-size:34px;line-height:1}
+.resume-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.resume-kicker{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#a4690a;font-weight:800}
+.resume-title{font-family:var(--font-en);font-size:18px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.resume-go{font-size:22px;color:#b4690a;font-weight:800}
+
 /* ---------- unit head ---------- */
 .unit-head { display: flex; align-items: center; gap: 16px; margin: 22px 0 6px; }
 .unit-head .big-emoji { font-size: 54px; line-height: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,.12)); }
@@ -1491,6 +1502,8 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
         </div>
       </div>
 
+      ${continueCard()}
+
       <div class="section-title">Юниты</div>
       <div class="grid">
         ${UNITS.map((u) => {
@@ -1536,6 +1549,34 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     bindCommon();
     const bp = root.querySelector("#btn-parents");
     if (bp) bp.addEventListener("click", openParents);
+  }
+
+  /* ---------------------------------------------------------- продолжить */
+  function actById(id) { return ACTS.find((a) => a.id === id) || null; }
+
+  function resumePoint() {
+    if (STATE.last) {
+      const parts = String(STATE.last).split("/");
+      const u = unitById(parts[0]);
+      const a = actById(parts[1]);
+      if (u && a) return { uId: u.id, aId: a.id, title: u.title, act: a.name, emoji: u.emoji, actEmoji: a.emoji, fresh: false };
+    }
+    const u = UNITS.find((x) => unitStars(x) === 0) || UNITS[0];
+    const a = ACTS.find((x) => getStars(u.id + "/" + x.id) === 0) || ACTS[0];
+    return { uId: u.id, aId: a.id, title: u.title, act: a.name, emoji: u.emoji, actEmoji: a.emoji, fresh: true };
+  }
+
+  function continueCard() {
+    const r = resumePoint();
+    const word = r.fresh ? "Начать" : "Продолжить";
+    return `<button class="resume" data-nav="#/a/${r.uId}/${r.aId}">
+      <span class="resume-emoji">${r.emoji}</span>
+      <span class="resume-text">
+        <span class="resume-kicker">${word}</span>
+        <span class="resume-title">${esc(r.title)} · ${r.actEmoji} ${r.act}</span>
+      </span>
+      <span class="resume-go">→</span>
+    </button>`;
   }
 
   function openParents() {
@@ -2002,6 +2043,8 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     if (!u) return renderHome();
     const act = ACTS.find((a) => a.id === actId);
     if (!act) return renderUnit(unitId);
+    STATE.last = unitId + "/" + actId;
+    saveState();
     const key = unitId + "/" + actId;
     const nextIdx = ACTS.findIndex((a) => a.id === actId) + 1;
     const nextHash = nextIdx < ACTS.length ? `#/a/${unitId}/${ACTS[nextIdx].id}` : `#/u/${unitId}`;
