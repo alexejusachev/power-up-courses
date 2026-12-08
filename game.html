@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff8ec">
+<title>Кот и коробка — on / in / under</title>
+<style>
+  :root {
+    --bg: #fff8ec; --card: #ffffff; --ink: #33302e; --soft: #6c6560; --line: #eee3d2;
+    --accent: #f7b731; --ok: #35b56a; --no: #e8554d;
+    --font: "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+    --font-en: "Comic Sans MS", "Chalkboard SE", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; font-family: var(--font); color: var(--ink); background: var(--bg);
+    background-image:
+      radial-gradient(900px 500px at 10% -10%, #ffe9b3 0%, transparent 60%),
+      radial-gradient(800px 500px at 100% 0%, #ffe0d6 0%, transparent 55%),
+      radial-gradient(800px 600px at 50% 120%, #dff0ff 0%, transparent 60%);
+    background-attachment: fixed;
+    display: grid; place-items: center; min-height: 100%;
+    padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  }
+  .app { width: min(720px, 100%); }
+
+  /* ---------- экран старта ---------- */
+  .start { text-align: center; padding: 10px 6px 4px; }
+  .start h1 { font-family: var(--font-en); font-size: clamp(30px, 7vw, 44px); margin: 0 0 6px; }
+  .start .sub { color: var(--soft); font-size: 15px; margin: 0 0 18px; }
+  .cat-big { width: min(240px, 62vw); margin: 0 auto 6px; }
+  .cat-big svg { width: 100%; height: auto; display: block; }
+  .btn {
+    border: none; border-radius: 18px; padding: 16px 26px; font: 800 18px var(--font);
+    cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,.12); background: #fff; color: var(--ink);
+  }
+  .btn.primary { background: var(--accent); color: #4a3200; }
+  .btn:active { transform: translateY(2px); box-shadow: 0 3px 0 rgba(0,0,0,.12); }
+  .start .btn { font-size: 20px; padding: 18px 34px; }
+  .note { color: var(--soft); font-size: 13px; margin-top: 14px; line-height: 1.5; }
+
+  /* ---------- игра ---------- */
+  .game { display: none; }
+  .game.on { display: block; }
+  .bar { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+  .dots { display: flex; gap: 6px; flex: 1; }
+  .dots i { width: 10px; height: 10px; border-radius: 50%; background: #eadfcd; transition: .2s; }
+  .dots i.cur { background: var(--accent); transform: scale(1.3); }
+  .dots i.ok { background: var(--ok); }
+  .dots i.bad { background: var(--no); }
+  .pill { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 13px; }
+
+  .ask { text-align: center; margin: 4px 0 12px; }
+  .ask .who { font-family: var(--font-en); font-size: 15px; color: var(--soft); }
+  .say-row { display: flex; justify-content: center; gap: 12px; margin-top: 6px; }
+  .say {
+    width: 62px; height: 62px; border-radius: 50%; border: none; background: #fff; font-size: 28px;
+    box-shadow: 0 4px 0 rgba(0,0,0,.08); cursor: pointer;
+  }
+  .say.small { width: 50px; height: 50px; font-size: 22px; background: #eaf4e6; }
+  .say:active { transform: translateY(2px); }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 420px) { .cards { gap: 7px; } }
+  .card {
+    border: 3px solid transparent; background: var(--card); border-radius: 18px; padding: 6px 4px 2px;
+    box-shadow: 0 4px 0 rgba(0,0,0,.05), 0 8px 18px rgba(90,62,20,.07); cursor: pointer;
+    transition: transform .12s, border-color .15s, background .15s;
+  }
+  .card:active { transform: translateY(2px); }
+  .card svg { width: 100%; height: auto; display: block; }
+  .card .cap { text-align: center; font-family: var(--font-en); font-weight: 700; font-size: 15px; padding: 2px 0 6px; }
+  .card.ok { border-color: var(--ok); background: #f2fbf5; }
+  .card.no { border-color: var(--no); background: #fff3f2; animation: shake .3s; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+  .sentence {
+    text-align: center; margin: 14px 0 0; min-height: 48px; font-family: var(--font-en);
+    font-size: clamp(18px, 4.6vw, 24px);
+  }
+  .sentence small { display: block; font-family: var(--font); font-size: 13px; color: var(--soft); margin-top: 2px; }
+  .hint { text-align: center; color: var(--soft); font-size: 13px; margin-top: 8px; min-height: 18px; }
+
+  /* ---------- финал ---------- */
+  .finish { display: none; text-align: center; }
+  .finish.on { display: block; }
+  .finish .stars { font-size: clamp(30px, 8vw, 44px); letter-spacing: 4px; margin: 10px 0 6px; }
+  .finish h2 { font-family: var(--font-en); font-size: clamp(26px, 6vw, 36px); margin: 6px 0; }
+  .finish .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .finish a { color: var(--soft); font-size: 13px; text-decoration: none; display: inline-block; margin-top: 16px; }
+
+  .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .confetti i {
+    position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px;
+    animation: fall var(--t) linear forwards; animation-delay: var(--d);
+  }
+  @keyframes fall { to { transform: translateY(105vh) rotate(540deg); opacity: .9; } }
+  @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .card.no { animation: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <section class="start" id="start">
+    <div class="cat-big" id="hero" aria-hidden="true"></div>
+    <h1>Кот и коробка</h1>
+    <p class="sub">on · in · under — слушай фразу и выбирай картинку</p>
+    <button class="btn primary" id="play">Играть ▶</button>
+    <p class="note">10 раундов, примерно 3 минуты.<br>Взрослому: включите звук — фраза звучит по-английски.</p>
+  </section>
+
+  <section class="game" id="game">
+    <div class="bar">
+      <div class="dots" id="dots"></div>
+      <div class="pill" id="score">⭐ 0</div>
+    </div>
+
+    <div class="ask">
+      <div class="who">Where's the cat?</div>
+      <div class="say-row">
+        <button class="say" id="say" aria-label="Слушать фразу">🔊</button>
+        <button class="say small" id="slow" aria-label="Слушать медленно">🐢</button>
+      </div>
+    </div>
+
+    <div class="cards" id="cards"></div>
+    <div class="sentence" id="sentence"></div>
+    <div class="hint" id="hint"></div>
+  </section>
+
+  <section class="finish" id="finish">
+    <div class="stars" id="finStars"></div>
+    <h2 id="finTitle"></h2>
+    <p class="sub" id="finText"></p>
+    <div class="row">
+      <button class="btn primary" id="again">Ещё раз</button>
+      <a class="btn" href="https://alexejusachev.github.io/power-up-courses/">← К курсам</a>
+    </div>
+  </section>
+
+</div>
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- фразы ---------- */
+  const ROUNDS = 10;
+  const TARGETS = [
+    { id: "in",    en: "The cat is in the box.",  ru: "Кот в коробке." },
+    { id: "on",    en: "The cat is on the table.", ru: "Кот на столе." },
+    { id: "under", en: "The cat is under the table.", ru: "Кот под столом." }
+  ];
+  const CAPS = { in: "in the box", on: "on the table", under: "under the table" };
+
+  /* ---------- рисование ---------- */
+  function cat(footY, s) {
+    return '<g transform="translate(60 ' + footY + ') scale(' + s + ')">' +
+      '<ellipse cx="0" cy="0" rx="17" ry="5" fill="#000" opacity=".08"/>' +
+      '<path d="M-14 -18c0-9 6-15 14-15s14 6 14 15v18h-28z" fill="#f0a04b"/>' +
+      '<circle cx="0" cy="-38" r="12.5" fill="#f7b267"/>' +
+      '<path d="M-11 -46l1-9 8 6zM11 -46l-1-9-8 6z" fill="#f7b267"/>' +
+      '<circle cx="-4.5" cy="-39" r="1.8" fill="#3b3230"/><circle cx="4.5" cy="-39" r="1.8" fill="#3b3230"/>' +
+      '<path d="M-2 -34h4l-2 2.2z" fill="#e8748f"/>' +
+      '<path d="M-10 -44l-7 1M-10 -41l-7 3M10 -44l7 1M10 -41l7 3" stroke="#e0d3bd" stroke-width="1.3" stroke-linecap="round"/>' +
+      '<path d="M13 -7c6 0 9 5 9 9" stroke="#f0a04b" stroke-width="4.5" fill="none" stroke-linecap="round"/>' +
+      '</g>';
+  }
+
+  function boxBack() {
+    return '<path d="M30 56h60v40a5 5 0 0 1-5 5H35a5 5 0 0 1-5-5z" fill="#d79a5b"/>' +
+      '<path d="M30 56l12-9h36l12 9z" fill="#c98b52"/>' +
+      '<path d="M42 47h36l-6 9H48z" fill="#e0b184"/>';
+  }
+  function boxFront() {
+    return '<path d="M30 68h60v28a5 5 0 0 1-5 5H35a5 5 0 0 1-5-5z" fill="#c98b52"/>' +
+      '<rect x="46" y="76" width="28" height="11" rx="2.5" fill="#f7e5cc"/>' +
+      '<path d="M30 68h60v4H30z" fill="#b47a42"/>';
+  }
+  function table(withTop) {
+    return '<rect x="38" y="58" width="7" height="42" rx="3" fill="#a86a38"/>' +
+      '<rect x="75" y="58" width="7" height="42" rx="3" fill="#a86a38"/>' +
+      (withTop ? '<rect x="20" y="48" width="80" height="11" rx="4" fill="#b47a42"/>' +
+        '<rect x="20" y="48" width="80" height="4" rx="2" fill="#c98b52"/>' : '');
+  }
+  function floor() {
+    return '<ellipse cx="60" cy="104" rx="46" ry="7" fill="#000" opacity=".05"/>';
+  }
+  function scene(id) {
+    const open = '<svg viewBox="0 0 120 120" role="img" aria-label="' + CAPS[id] + '">';
+    if (id === "in") {
+      return open + floor() + boxBack() + cat(98, 1.15) + boxFront() + '</svg>';
+    }
+    if (id === "on") {
+      return open + floor() + cat(49, 1.15) + table(true) + '</svg>';
+    }
+    return open + floor() + cat(103, .86) + table(true) + '</svg>';
+  }
+
+  /* ---------- звук ---------- */
+  let AC = null;
+  function tone(freq, dur, type, vol, when) {
+    try {
+      if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === "suspended") AC.resume();
+      const t0 = AC.currentTime + (when || 0);
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = type || "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(vol == null ? .12 : vol, t0 + .015);
+      g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+      o.connect(g); g.connect(AC.destination);
+      o.start(t0); o.stop(t0 + dur + .02);
+    } catch (e) {}
+  }
+  const sfxOk = () => { tone(760, .12, "sine", .14); tone(1140, .16, "sine", .1, .09); };
+  const sfxNo = () => { tone(190, .18, "triangle", .1); tone(150, .2, "triangle", .08, .1); };
+  const sfxWin = () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .2, "triangle", .11, i * .11));
+
+  /* ---------- речь ---------- */
+  let voice = null;
+  function loadVoice() {
+    try {
+      const vs = window.speechSynthesis.getVoices() || [];
+      voice = vs.find((v) => /^en(-GB|_GB)/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null;
+    } catch (e) { voice = null; }
+  }
+  if (window.speechSynthesis) {
+    loadVoice();
+    window.speechSynthesis.onvoiceschanged = loadVoice;
+  }
+  function say(text, rate) {
+    if (!window.speechSynthesis) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-GB"; u.rate = rate || .9; u.pitch = 1.05;
+      if (voice) u.voice = voice;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  /* ---------- состояние ---------- */
+  const el = (id) => document.getElementById(id);
+  let round = 0, stars = 0, wrong = 0, locked = false, order = [], target = null;
+
+  function shuffle(a) { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = r[i]; r[i] = r[j]; r[j] = t; } return r; }
+
+  function buildOrder() {
+    const base = [];
+    for (let i = 0; i < ROUNDS; i++) base.push(TARGETS[i % TARGETS.length].id);
+    return shuffle(base);
+  }
+
+  function drawDots() {
+    el("dots").innerHTML = order.map((_, i) => '<i class="' + (i === round ? "cur" : i < round ? "done" : "") + '"></i>').join("");
+  }
+
+  function renderRound() {
+    locked = false; wrong = 0;
+    target = TARGETS.find((t) => t.id === order[round]);
+    const opts = shuffle(TARGETS.map((t) => t.id));
+    el("cards").innerHTML = opts.map((id) =>
+      '<button class="card" data-pos="' + id + '" aria-label="' + CAPS[id] + '">' + scene(id) +
+      '<div class="cap">' + CAPS[id] + '</div></button>').join("");
+    el("sentence").innerHTML = "";
+    el("hint").textContent = "Слушай фразу и выбери картинку";
+    drawDots();
+    el("score").textContent = "⭐ " + stars;
+    setTimeout(() => say(target.en), 260);
+    el("cards").querySelectorAll(".card").forEach((b) => b.addEventListener("click", () => pick(b)));
+  }
+
+  function pick(btn) {
+    if (locked) return;
+    const pos = btn.getAttribute("data-pos");
+    if (pos === target.id) {
+      locked = true;
+      btn.classList.add("ok");
+      sfxOk();
+      el("sentence").innerHTML = target.en + "<small>" + target.ru + "</small>";
+      if (wrong === 0) { stars++; el("score").textContent = "⭐ " + stars; }
+      const dot = el("dots").children[round];
+      if (dot) dot.className = wrong === 0 ? "ok" : "bad";
+      say(target.en, .95);
+      setTimeout(next, 1150);
+    } else {
+      wrong++;
+      sfxNo();
+      btn.classList.add("no");
+      setTimeout(() => btn.classList.remove("no"), 320);
+      if (wrong >= 2) {
+        locked = true;
+        el("hint").textContent = "Вот правильная картинка 👇";
+        el("cards").querySelectorAll(".card").forEach((b) => {
+          if (b.getAttribute("data-pos") === target.id) b.classList.add("ok");
+        });
+        el("sentence").innerHTML = target.en + "<small>" + target.ru + "</small>";
+        const dot = el("dots").children[round];
+        if (dot) dot.className = "bad";
+        say(target.en, .85);
+        setTimeout(next, 1700);
+      } else {
+        el("hint").textContent = "Ещё раз 🙂";
+      }
+    }
+  }
+
+  function next() {
+    round++;
+    if (round >= order.length) return finish();
+    el("cards").style.opacity = "0.35";
+    setTimeout(() => { el("cards").style.opacity = "1"; renderRound(); }, 120);
+  }
+
+  function confetti() {
+    try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
+    const box = document.createElement("div");
+    box.className = "confetti";
+    const colors = ["#f7b731", "#ef8354", "#59b06b", "#4a8bd6", "#b07bd4", "#e8748f"];
+    let html = "";
+    for (let i = 0; i < 40; i++) {
+      html += '<i style="left:' + Math.round(Math.random() * 100) + '%;background:' + colors[i % colors.length] +
+        ';--t:' + (1.4 + Math.random()) + 's;--d:' + (Math.random() * .4) + 's"></i>';
+    }
+    box.innerHTML = html;
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 2800);
+  }
+
+  function finish() {
+    el("game").classList.remove("on");
+    el("finish").classList.add("on");
+    el("finStars").textContent = "⭐".repeat(stars) + "☆".repeat(ROUNDS - stars);
+    el("finTitle").textContent = stars >= 9 ? "Отлично!" : stars >= 6 ? "Хорошая работа!" : "Молодец, что играл!";
+    el("finText").textContent = "Чистых ответов: " + stars + " из " + ROUNDS;
+    sfxWin();
+    if (stars >= 6) confetti();
+  }
+
+  function startGame() {
+    round = 0; stars = 0;
+    order = buildOrder();
+    el("start").style.display = "none";
+    el("finish").classList.remove("on");
+    el("game").classList.add("on");
+    el("score").textContent = "⭐ 0";
+    renderRound();
+  }
+
+  el("play").addEventListener("click", () => { loadVoice(); try { if (!AC) tone(660, .01, "sine", .001); } catch (e) {} startGame(); });
+  el("again").addEventListener("click", startGame);
+  el("say").addEventListener("click", () => target && say(target.en));
+  el("slow").addEventListener("click", () => target && say(target.en, .6));
+
+  drawDots();
+  const hero = document.getElementById("hero");
+  if (hero) hero.innerHTML = scene("in");
+})();
+</script>
+</body>
+</html>
