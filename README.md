@@ -40,8 +40,6 @@ QR-код для печати: [`qr.png`](qr.png) — ведёт на главн
 
 Материалы собраны по учебникам Cambridge University Press Power Up! Start Smart и Power Up! 1 (Pupil's Book, Activity Book, тесты) — для домашних занятий.
 
-Основная озвучка алфавита сгенерирована голосом Cori для Piper на основе датасета Hi-Fi TTS (NVIDIA, CC BY 4.0). [Карточка голоса](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/cori/medium/MODEL_CARD) · [Датасет Hi-Fi TTS](https://www.openslr.org/109/)
-
-Для названия буквы H использована запись Logictheo с Wikimedia Commons. Громкость выровнена. [Запись](https://commons.wikimedia.org/wiki/File:En-uk-h.ogg) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+Названия букв и слова в разделе «Английский алфавит» озвучены одним британским голосом Cori для Piper на основе датасета Hi-Fi TTS (NVIDIA, CC BY 4.0). [Карточка голоса](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/cori/medium/MODEL_CARD) · [Датасет Hi-Fi TTS](https://www.openslr.org/109/)
 
 Лицензия шрифта Comic Neue (SIL OFL 1.1) приложена в исходном коде страницы алфавита.
