@@ -7,7 +7,7 @@
 * **Все курсы сразу:** https://alexejusachev.github.io/power-up-courses/
 * **Power Up! Start Smart:** https://alexejusachev.github.io/power-up-courses/pu0.html
 * **Power Up! 1:** https://alexejusachev.github.io/power-up-courses/pu1.html
-* **Английский алфавит:** https://alexejusachev.github.io/power-up-courses/alphabet.html
+* **Английский алфавит:** https://alexejusachev.github.io/power-up-courses/alphabet/
 
 QR-код для печати: [`qr.png`](qr.png) — ведёт на главную страницу курсов.
 

@@ -8,6 +8,7 @@ const ASSETS = [
   './index.html',
   './pu0.html',
   './pu1.html',
+  './alphabet/',
   './alphabet.html',
   './manifest.webmanifest',
   './icon-192.png',
