@@ -306,6 +306,7 @@ const examples = [
 ];
 const similarNames = ["AHJK", "BCDEGPTV", "GJ", "IY", "MN", "QUW", "FSX"];
 const similarShapes = ["BDPQ", "CGOQ", "BPR", "IL", "MN", "UV", "VW"];
+const correctAnswerPause = 900;
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
 const pool = $("quiz-pool");
@@ -316,6 +317,7 @@ const ink = canvas.getContext("2d");
 let mode = "learn";
 let studyLetter = "A";
 let round;
+let nextQuestionTimer;
 let upper = true;
 let pointer = null;
 
@@ -382,6 +384,7 @@ $("say-name").addEventListener("click", () => play(studyLetter));
 $("say-word").addEventListener("click", () => play(examples[letters.indexOf(studyLetter)][1]));
 
 function startRound() {
+  clearTimeout(nextQuestionTimer);
   const groups = mode === "listen" ? similarNames : similarShapes;
   const targets = pool.value ? new Set(groups.join("")) : letters;
   round = { letters: shuffled(targets).slice(0, 8), groups, index: 0, firstTry: 0 };
@@ -430,20 +433,28 @@ function showQuestion() {
       button.classList.add("right");
       for (const choice of choices.children) choice.setAttribute("aria-disabled", "true");
       $("feedback").textContent = "Верно! " + target + " " + target.toLowerCase();
+      if (listening) {
+        nextQuestionTimer = setTimeout(nextQuestion, correctAnswerPause);
+        return;
+      }
       $("next").hidden = false;
       $("next").focus();
-      if (!listening) play(target);
+      play(target);
     });
     choices.append(button);
   }
 }
 
-$("play-question").addEventListener("click", () => play(round.letters[round.index]));
-$("next").addEventListener("click", () => {
+function nextQuestion() {
   round.index++;
   if (round.index < round.letters.length) {
     showQuestion();
-    (mode === "listen" ? $("play-question") : $("choices").firstElementChild).focus();
+    if (mode === "listen") {
+      $("play-question").focus();
+      play(round.letters[round.index]);
+    } else {
+      $("choices").firstElementChild.focus();
+    }
     return;
   }
   stopAudio();
@@ -451,7 +462,10 @@ $("next").addEventListener("click", () => {
   $("result").hidden = false;
   $("result-text").textContent = "Раунд пройден! С первой попытки: " + round.firstTry + " из " + round.letters.length + ".";
   $("result-text").focus();
-});
+}
+
+$("play-question").addEventListener("click", () => play(round.letters[round.index]));
+$("next").addEventListener("click", nextQuestion);
 $("again").addEventListener("click", () => {
   startRound();
   (mode === "listen" ? $("play-question") : $("choices").firstElementChild).focus();
@@ -532,6 +546,7 @@ const modes = document.querySelectorAll("[data-mode]");
 for (const button of modes) {
   button.addEventListener("click", () => {
     if (mode === button.dataset.mode) return;
+    clearTimeout(nextQuestionTimer);
     stopAudio();
     mode = button.dataset.mode;
     for (const option of modes) option.setAttribute("aria-pressed", String(option === button));
