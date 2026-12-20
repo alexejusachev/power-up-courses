@@ -149,6 +149,8 @@ body {
   border:1px solid #f6e3c0;border-radius:22px;cursor:pointer;text-align:left;font-family:var(--font);
   background:linear-gradient(135deg,#fff3d6,#ffe7c2);box-shadow:var(--shadow, 0 6px 18px rgba(90,62,20,.1))}
 .resume:active{transform:translateY(2px)}
+.resume.alphabet-link{background:#e4f5ea;border-color:#badbca;text-decoration:none}
+.alphabet-link .resume-description{font-size:13px;color:var(--ink-soft)}
 .resume-emoji{font-size:34px;line-height:1}
 .resume-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .resume-kicker{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#a4690a;font-weight:800}
@@ -2123,6 +2125,15 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
         </div>
       </div>
 
+      <a class="resume alphabet-link" href="alphabet/?from=pu1" target="_top">
+        <span class="resume-emoji" aria-hidden="true">🔤</span>
+        <span class="resume-text">
+          <span class="resume-title">Английский алфавит</span>
+          <span class="resume-description">Слушай, различай и пиши буквы</span>
+        </span>
+        <span class="resume-go" aria-hidden="true">→</span>
+      </a>
+
       ${dailyCard()}
 
       ${unitMap()}
@@ -2172,6 +2183,14 @@ window.AUDIO = {"red":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAA
     </div>`;
 
     bindCommon();
+    const alphabetLink = root.querySelector(".alphabet-link");
+    if (window.parent !== window) {
+      try {
+        alphabetLink.href = new URL(alphabetLink.getAttribute("href"), window.parent.location.href).href;
+      } catch {
+        alphabetLink.remove();
+      }
+    }
     const bp = root.querySelector("#btn-parents");
     if (bp) bp.addEventListener("click", openParents);
   }
